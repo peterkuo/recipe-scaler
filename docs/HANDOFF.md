@@ -81,3 +81,11 @@ node tools/preview.mjs
 - 食材密度表涵蓋 55+ 種常見烘焙與料理食材，遇未收錄食材於「公制／美制」模式維持體積或重量轉換（不強行亂猜克數）。
 - 英文與繁／簡中解析支援最完整；其他語系介面已完整翻譯，食材單位解析以常見國際與英文縮寫為主。
 - 下一步：由「GH 發布員」單線排隊完成建倉、推送、Pages 啟用與 `directory-queue` 投遞。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T18:11:53.965Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/recipe-scaler（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/recipe-scaler/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs recipe-scaler --sync --queue` 投遞至 `webApps` 待合批收錄。
