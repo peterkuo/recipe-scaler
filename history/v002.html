@@ -1,0 +1,4055 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f6f2ea">
+  <meta name="description" content="Recipe Scaler — paste an ingredient list to scale servings and convert cups, spoons, grams and ounces offline using common ingredient densities.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recipe Scaler">
+  <meta property="og:description" content="Paste any ingredient list to scale servings and convert cups, spoons, grams and ounces offline.">
+  <title>Recipe Scaler</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f6f2ea;
+  --surface: #fffdf8;
+  --surface-alt: #efeae0;
+  --ink: #2b2620;
+  --ink-soft: #5f574e;
+  --accent: #475d45;
+  --accent-hover: #3b4f3a;
+  --accent-ink: #fffdf8;
+  --line: #ddd6c9;
+  --approx: #7a5425;
+  --approx-bg: #f3ead8;
+  --radius: 12px;
+  --radius-sm: 9px;
+  --tap-min: 44px;
+  --top-gap: 32px;
+  font: 100%/1.5 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(18px, 3svh, 40px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+}
+main {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.brand-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.brand-group strong {
+  font-size: clamp(1.15rem, 2.5vw, 1.38rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.version-tag {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.author-tag {
+  opacity: 0.85;
+  margin-inline-start: 4px;
+}
+
+/* Buttons & inputs */
+button, select, input[type="text"], input[type="number"], textarea, #offline {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover, select:hover, #offline:hover { filter: brightness(0.96); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.55; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.icon-btn {
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 1.05rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 18px;
+}
+.btn-primary:hover { background: var(--accent-hover); filter: none; }
+.btn-secondary {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 10px 16px;
+}
+.btn-subtle {
+  background: transparent;
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  min-height: 44px;
+  color: var(--ink-soft);
+}
+.btn-subtle:hover { background: var(--surface-alt); color: var(--ink); filter: none; }
+
+/* Control Bar */
+.control-bar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scale-row, .sub-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.scale-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px 11px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.chip.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.stepper-wrap {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.step-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+#scaleInput {
+  width: 3.8rem;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
+}
+.times-mark {
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+  padding-inline-end: 6px;
+}
+.servings-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mini-label {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.servings-group input {
+  width: 3.6rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  padding: 4px;
+}
+.arrow-sep { color: var(--ink-soft); }
+.unit-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+.seg-btn {
+  min-height: 38px;
+  padding: 6px 11px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink-soft);
+}
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(43, 38, 32, 0.12);
+}
+
+/* Mobile View Tabs */
+.mobile-tabs {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+}
+.tab-btn {
+  min-height: 44px;
+  background: transparent;
+  font-weight: 600;
+  color: var(--ink-soft);
+  border: 0;
+}
+.tab-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(43, 38, 32, 0.1);
+}
+
+/* Main Workspace */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 12px;
+  align-items: start;
+}
+.pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pane-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pane-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#presetSelect {
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 0.88rem;
+  max-width: 11.5rem;
+}
+.scale-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+#recipeInput {
+  width: 100%;
+  min-height: 290px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 12px;
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+#recipeInput:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  background: var(--surface);
+}
+.hint-line {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+/* Output List */
+.output-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 180px;
+}
+.out-heading {
+  font-weight: 700;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  padding: 10px 4px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.out-heading:first-child { padding-top: 2px; }
+.out-note {
+  padding: 6px 8px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.out-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-bottom: 1px dashed rgba(221, 214, 201, 0.85);
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.out-item:hover { background: rgba(239, 234, 224, 0.45); }
+.out-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+.out-qty {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.out-qty.approx {
+  color: var(--approx);
+  background: var(--approx-bg);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.out-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.out-body {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.out-item.checked .out-body {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.out-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+.action-bar {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+.action-bar .btn-primary { flex: 1 1 10rem; }
+.action-bar .btn-secondary { flex: 0 1 auto; }
+
+/* Drawers (Quick Converter & Saved Recipes) */
+.drawer {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 2px 14px;
+}
+.drawer summary {
+  padding: 12px 0;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: revert;
+  color: var(--ink);
+}
+.drawer[open] { padding-bottom: 14px; }
+.quick-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1fr 1.6fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+.quick-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+.quick-grid input, .quick-grid select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 6px 8px;
+  color: var(--ink);
+}
+.quick-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+}
+#quickResult {
+  font-weight: 700;
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.saved-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.saved-actions input {
+  flex: 1 1 11rem;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 6px 10px;
+}
+.saved-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.saved-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+.saved-list .saved-title {
+  flex: 1 1 8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.backup-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(38, 34, 28, 0.35); }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+dialog h2 { margin: 0; font-size: 1.2rem; }
+dialog h3 { margin: 1rem 0 0.35rem; font-size: 0.96rem; }
+dialog p { margin: 0.35rem 0; font-size: 0.93rem; line-height: 1.55; }
+.prefs-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prefs-box h3 { margin: 0; font-size: 0.92rem; color: var(--ink-soft); }
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.92rem;
+  flex-wrap: wrap;
+}
+.pref-row select {
+  min-width: max(7.4rem, 118px);
+  max-width: 100%;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.pref-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.pref-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.help-copy {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 0.9rem;
+  font-size: 0.9rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Version History */
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; color: var(--accent); }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; background: var(--surface-alt); color: inherit; text-decoration: none; padding: 8px 12px; border-radius: var(--radius-sm); min-width: 48px; min-height: 44px; text-align: center; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#allVersions { width: 100%; margin-top: 4px; }
+#versions [hidden] { display: none; }
+
+/* Top-Layer Toast (R098 + R099 Undo) */
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 25rem);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#toast:popover-open, #toast.show { display: flex; opacity: 1; }
+#toast.with-action { pointer-events: auto; }
+#toastUndo {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+#toastUndo[hidden] { display: none; }
+
+/* Responsive (Mobile Portrait First-Screen Optimization) */
+@media (max-width: 819px) {
+  .mobile-tabs { display: grid; }
+  .workspace { grid-template-columns: 1fr; }
+  .workspace[data-mobile-view="scaled"] .pane-input { display: none; }
+  .workspace[data-mobile-view="edit"] .pane-output { display: none; }
+  .seg-btn { min-height: 44px; padding: 6px 10px; }
+  .unit-switch { width: 100%; }
+  .unit-switch .seg-btn { flex: 1 1 auto; text-align: center; }
+  .quick-grid { grid-template-columns: 1fr 1fr; }
+  .quick-ing-field { grid-column: 1 / -1; }
+  #recipeInput { min-height: 240px; }
+  .pane { padding: 12px; }
+  .chip { min-width: 46px; padding: 6px 9px; font-size: 0.88rem; }
+}
+@media (max-width: 420px) {
+  body { padding-inline: 10px; }
+  .scale-chips { gap: 4px; }
+  .chip { min-width: 44px; padding: 6px 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand-group">
+        <strong id="appTitle" data-text="appTitle">Recipe Scaler</strong>
+        <small id="version" class="version-tag" dir="ltr"></small>
+      </div>
+      <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <section class="control-bar" aria-label="Scaling and units">
+      <div class="scale-row">
+        <div class="scale-chips" role="group" aria-label="Quick multiplier">
+          <button type="button" class="chip" data-scale="0.5">0.5×</button>
+          <button type="button" class="chip active" data-scale="1">1×</button>
+          <button type="button" class="chip" data-scale="1.5">1.5×</button>
+          <button type="button" class="chip" data-scale="2">2×</button>
+          <button type="button" class="chip" data-scale="3">3×</button>
+        </div>
+        <div class="stepper-wrap">
+          <button id="scaleDown" type="button" class="step-btn" aria-label="Decrease scale">−</button>
+          <input id="scaleInput" type="text" inputmode="decimal" value="1" aria-label="Multiplier">
+          <span class="times-mark" aria-hidden="true">×</span>
+          <button id="scaleUp" type="button" class="step-btn" aria-label="Increase scale">+</button>
+        </div>
+      </div>
+
+      <div class="sub-control-row">
+        <div class="servings-group">
+          <span class="mini-label" data-text="servings">Servings</span>
+          <input id="servingsFrom" type="number" min="0.5" max="999" step="any" value="4" aria-label="Original servings">
+          <span class="arrow-sep" aria-hidden="true">→</span>
+          <input id="servingsTo" type="number" min="0.5" max="999" step="any" value="4" aria-label="Target servings">
+        </div>
+        <div class="unit-switch" role="group" aria-label="Unit mode">
+          <button type="button" class="seg-btn active" data-mode="original" data-text="modeOriginal">Original</button>
+          <button type="button" class="seg-btn" data-mode="metric" data-text="modeMetric">Metric (g/ml)</button>
+          <button type="button" class="seg-btn" data-mode="us" data-text="modeUs">US (cup/tbsp)</button>
+        </div>
+      </div>
+    </section>
+
+    <nav class="mobile-tabs" aria-label="View switch">
+      <button id="tabScaled" type="button" class="tab-btn active" data-view="scaled" data-text="tabScaled">Scaled</button>
+      <button id="tabEdit" type="button" class="tab-btn" data-view="edit" data-text="tabEdit">Edit</button>
+    </nav>
+
+    <div class="workspace" data-mobile-view="scaled">
+      <section class="pane pane-input" aria-labelledby="inputHeading">
+        <div class="pane-head">
+          <h2 id="inputHeading" data-text="inputHeading">Ingredients</h2>
+          <div class="pane-tools">
+            <select id="presetSelect" aria-label="Sample recipe"></select>
+            <button id="clearInput" type="button" class="btn-subtle" data-text="clear">Clear</button>
+          </div>
+        </div>
+        <textarea id="recipeInput" spellcheck="false" autocomplete="off" rows="11" placeholder="Paste one ingredient per line…"></textarea>
+        <p class="hint-line" data-text="tempSafe">Oven temps stay unscaled</p>
+      </section>
+
+      <section class="pane pane-output" aria-labelledby="outputHeading">
+        <div class="pane-head">
+          <h2 id="outputHeading" data-text="outputHeading">Scaled List</h2>
+          <div class="pane-tools">
+            <span id="scaleSummary" class="scale-badge" dir="ltr">1×</span>
+            <button id="uncheckAll" type="button" class="btn-subtle" data-text="uncheckAll" hidden>Uncheck all</button>
+          </div>
+        </div>
+        <ul id="outputList" class="output-list" aria-live="polite"></ul>
+        <p id="densityLegend" class="hint-line" data-text="densityHint" hidden>≈ Estimated by ingredient density</p>
+        <div class="action-bar">
+          <button id="copyScaled" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span data-text="copyScaled">Copy scaled</span>
+          </button>
+          <button id="shareScaled" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <span data-text="share">Share</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <details id="quickDrawer" class="drawer">
+      <summary data-text="quickTitle">Quick Converter</summary>
+      <div class="quick-grid">
+        <label>
+          <span data-text="quickAmount">Amount</span>
+          <input id="quickAmount" type="text" inputmode="decimal" value="1">
+        </label>
+        <label>
+          <span data-text="quickFromLabel">From</span>
+          <select id="quickFrom"></select>
+        </label>
+        <label>
+          <span data-text="quickToLabel">To</span>
+          <select id="quickTo"></select>
+        </label>
+        <label class="quick-ing-field">
+          <span data-text="quickIngredient">Ingredient</span>
+          <select id="quickDensity"></select>
+        </label>
+      </div>
+      <div class="quick-result-row">
+        <output id="quickResult" dir="ltr">—</output>
+        <button id="quickSwap" type="button" class="btn-subtle" data-text="swap">Swap</button>
+      </div>
+    </details>
+
+    <details id="savedDrawer" class="drawer">
+      <summary data-text="savedTitle">Saved Recipes &amp; Backup</summary>
+      <div class="saved-actions">
+        <input id="saveName" type="text" maxlength="60" placeholder="Recipe title…">
+        <button id="saveRecipeBtn" type="button" class="btn-secondary" data-text="saveRecipe">Save current</button>
+      </div>
+      <ul id="savedList" class="saved-list"></ul>
+      <p id="savedEmpty" class="hint-line" data-text="savedEmpty">No saved recipes yet.</p>
+      <div class="backup-row">
+        <button id="exportJson" type="button" class="btn-subtle" data-text="exportJson">Export JSON</button>
+        <button id="importJsonBtn" type="button" class="btn-subtle" data-text="importJson">Import JSON</button>
+        <input id="importJsonFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </details>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <section class="prefs-box">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <label class="pref-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <label class="pref-row">
+        <span data-text="cupStandardLabel">Cup size</span>
+        <select id="cupStandard"></select>
+      </label>
+      <label class="pref-check">
+        <input id="fractionToggle" type="checkbox" checked>
+        <span data-text="fractionToggle">Show kitchen fractions (½, ¾)</span>
+      </label>
+    </section>
+
+    <div class="help-copy">
+      <p data-text="helpHow"></p>
+      <p data-text="helpDensity"></p>
+      <p data-text="helpPrivacy"></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=recipe-scaler&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">More tools by TaiOne ↗</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden>Undo</button>
+  </div>
+<script>
+const RELEASE = 'v002';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Recipe Scaler",
+    "beta": "Beta",
+    "servings": "Servings",
+    "modeOriginal": "Original",
+    "modeMetric": "Metric (g/ml)",
+    "modeUs": "US (cup/tbsp)",
+    "tabScaled": "Scaled",
+    "tabEdit": "Edit",
+    "inputHeading": "Ingredients",
+    "outputHeading": "Scaled List",
+    "inputPlaceholder": "Paste one ingredient per line…\ne.g. 1 1/2 cups all-purpose flour",
+    "tempSafe": "Oven temperatures stay unscaled.",
+    "densityHint": "≈ Estimated using common ingredient density",
+    "noLines": "Paste ingredients to scale them instantly.",
+    "uncheckAll": "Uncheck all",
+    "copyScaled": "Copy scaled",
+    "share": "Share",
+    "copied": "Copied scaled list",
+    "shared": "Shared recipe",
+    "shareFailed": "Copied summary to clipboard",
+    "cleared": "Cleared ingredients",
+    "undo": "Undo",
+    "quickTitle": "Quick Converter",
+    "quickAmount": "Amount",
+    "quickFromLabel": "From",
+    "quickToLabel": "To",
+    "quickIngredient": "Ingredient (for volume ↔ weight)",
+    "quickNeedDensity": "Choose an ingredient to convert volume and weight.",
+    "quickNone": "— None (same type only) —",
+    "swap": "Swap",
+    "savedTitle": "Saved Recipes & Backup",
+    "saveNamePlaceholder": "Recipe title…",
+    "saveRecipe": "Save current",
+    "recipeSaved": "Saved locally",
+    "savedEmpty": "No saved recipes yet.",
+    "loadLabel": "Load",
+    "deleteLabel": "Delete",
+    "deletedItem": "Removed saved recipe",
+    "exportJson": "Export JSON",
+    "importJson": "Import JSON",
+    "backupDone": "JSON backup downloaded",
+    "backupLoaded": "Backup restored",
+    "backupError": "Invalid backup JSON file",
+    "prefsTitle": "Preferences",
+    "cupStandardLabel": "Cup size",
+    "fractionToggle": "Show kitchen fractions (½, ¾)",
+    "helpHow": "Paste any recipe ingredient list, then tap **0.5× / 1.5× / 2× / 3×** or set **Servings** to rescale immediately. Oven temperatures and baking times are left untouched.",
+    "helpDensity": "Switch between **Original**, **Metric (g/ml)** and **US (cup/tbsp)** to convert volume and weight using built-in density tables for 50+ common ingredients. Values marked **≈** are density estimates.",
+    "helpPrivacy": "Everything runs **100% locally offline**. Recipes and backups never leave your device.",
+    "otherApps": "More tools by TaiOne ↗",
+    "errorFallback": "Something went wrong. Reload to recover.",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "食譜份量換算器",
+    "beta": "Beta",
+    "servings": "份數",
+    "modeOriginal": "原單位",
+    "modeMetric": "公制 (g/ml)",
+    "modeUs": "美制 (杯/匙)",
+    "tabScaled": "換算結果",
+    "tabEdit": "編輯食材",
+    "inputHeading": "食材清單",
+    "outputHeading": "換算結果",
+    "inputPlaceholder": "每行貼上一項食材…\n例如：1 1/2 杯 低筋麵粉",
+    "tempSafe": "烤箱溫度與烘烤時間不會跟著乘倍。",
+    "densityHint": "≈ 依常見食材密度估算換算",
+    "noLines": "貼上食材清單即可即時縮放份量。",
+    "uncheckAll": "取消全勾",
+    "copyScaled": "複製結果",
+    "share": "分享",
+    "copied": "已複製換算結果",
+    "shared": "已分享食譜",
+    "shareFailed": "已複製摘要到剪貼簿",
+    "cleared": "已清空食材",
+    "undo": "復原",
+    "quickTitle": "快速單項換算（杯匙／克重）",
+    "quickAmount": "數值",
+    "quickFromLabel": "來源單位",
+    "quickToLabel": "目標單位",
+    "quickIngredient": "食材（體積↔重量換算用）",
+    "quickNeedDensity": "跨體積與重量時，請選擇對應食材。",
+    "quickNone": "— 不指定（僅限同類單位）—",
+    "swap": "互換",
+    "savedTitle": "收藏食譜與 JSON 備份",
+    "saveNamePlaceholder": "食譜名稱…",
+    "saveRecipe": "儲存目前食譜",
+    "recipeSaved": "已儲存於本機",
+    "savedEmpty": "尚未收藏任何食譜。",
+    "loadLabel": "載入",
+    "deleteLabel": "刪除",
+    "deletedItem": "已刪除收藏",
+    "exportJson": "匯出 JSON",
+    "importJson": "匯入 JSON",
+    "backupDone": "已下載 JSON 備份",
+    "backupLoaded": "已還原備份",
+    "backupError": "備份檔格式無效",
+    "prefsTitle": "偏好設定",
+    "cupStandardLabel": "量杯標準",
+    "fractionToggle": "顯示廚房分數 (½, ¾)",
+    "helpHow": "貼上任意食材清單，點選 **0.5× / 1.5× / 2× / 3×** 或調整 **份數** 即可即時縮放。**烤箱溫度與時間不會被誤乘。**",
+    "helpDensity": "切換 **原單位／公制 (g/ml)／美制 (杯/匙)**，內建 50+ 種常見食材密度，支援杯匙與克數互換；標示 **≈** 的數值為密度估算值。",
+    "helpPrivacy": "全程 **100% 本機離線運算**，食譜與備份絕不會上傳任何伺服器。",
+    "otherApps": "查看 TaiOne 的其他應用程式 ↗",
+    "errorFallback": "發生非預期錯誤，請重新載入頁面。",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "食谱分量换算器",
+    "beta": "Beta",
+    "servings": "份数",
+    "modeOriginal": "原单位",
+    "modeMetric": "公制 (g/ml)",
+    "modeUs": "美制 (杯/匙)",
+    "tabScaled": "换算结果",
+    "tabEdit": "编辑食材",
+    "inputHeading": "食材清单",
+    "outputHeading": "换算结果",
+    "inputPlaceholder": "每行粘贴一项食材…\n例如：1 1/2 杯 低筋面粉",
+    "tempSafe": "烤箱温度与时间不会跟着乘倍。",
+    "densityHint": "≈ 依常见食材密度估算换算",
+    "noLines": "粘贴食材清单即可实时缩放分量。",
+    "uncheckAll": "取消全勾",
+    "copyScaled": "复制结果",
+    "share": "分享",
+    "copied": "已复制换算结果",
+    "shared": "已分享食谱",
+    "shareFailed": "已复制摘要到剪贴板",
+    "cleared": "已清空食材",
+    "undo": "撤销",
+    "quickTitle": "快速单项换算（杯匙／克重）",
+    "quickAmount": "数值",
+    "quickFromLabel": "来源单位",
+    "quickToLabel": "目标单位",
+    "quickIngredient": "食材（体积↔重量换算用）",
+    "quickNeedDensity": "跨体积与重量时，请选择对应食材。",
+    "quickNone": "— 不指定（仅限同类单位）—",
+    "swap": "互换",
+    "savedTitle": "收藏食谱与 JSON 备份",
+    "saveNamePlaceholder": "食谱名称…",
+    "saveRecipe": "保存当前食谱",
+    "recipeSaved": "已保存于本机",
+    "savedEmpty": "尚未收藏任何食谱。",
+    "loadLabel": "加载",
+    "deleteLabel": "删除",
+    "deletedItem": "已删除收藏",
+    "exportJson": "导出 JSON",
+    "importJson": "导入 JSON",
+    "backupDone": "已下载 JSON 备份",
+    "backupLoaded": "已恢复备份",
+    "backupError": "备份文件格式无效",
+    "prefsTitle": "偏好设置",
+    "cupStandardLabel": "量杯标准",
+    "fractionToggle": "显示厨房分数 (½, ¾)",
+    "helpHow": "粘贴任意食材清单，点选 **0.5× / 1.5× / 2× / 3×** 或调整 **份数** 即可实时缩放。**烤箱温度与时间不会被误乘。**",
+    "helpDensity": "切换 **原单位／公制 (g/ml)／美制 (杯/匙)**，内置 50+ 种常见食材密度；标示 **≈** 的数值为密度估算值。",
+    "helpPrivacy": "全程 **100% 本机离线运算**，食谱与备份绝不会上传。",
+    "otherApps": "查看 TaiOne 的其他应用 ↗",
+    "errorFallback": "发生意外错误，请重新加载页面。",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "レシピ分量計算機",
+    "beta": "Beta",
+    "servings": "人数",
+    "modeOriginal": "元の単位",
+    "modeMetric": "メートル法 (g/ml)",
+    "modeUs": "米国 (cup/tbsp)",
+    "tabScaled": "換算結果",
+    "tabEdit": "材料編集",
+    "inputHeading": "材料リスト",
+    "outputHeading": "換算結果",
+    "inputPlaceholder": "1行ずつ材料を貼り付け…",
+    "tempSafe": "オーブン温度は倍率変更されません。",
+    "densityHint": "≈ 食材密度による概算値",
+    "noLines": "材料を貼り付けると即座に計算します。",
+    "uncheckAll": "チェック解除",
+    "copyScaled": "結果をコピー",
+    "share": "共有",
+    "copied": "換算結果をコピーしました",
+    "shared": "レシピを共有しました",
+    "shareFailed": "クリップボードにコピーしました",
+    "cleared": "材料をクリアしました",
+    "undo": "元に戻す",
+    "quickTitle": "クイック換算",
+    "quickAmount": "数量",
+    "quickFromLabel": "変換元",
+    "quickToLabel": "変換先",
+    "quickIngredient": "食材（体積↔重量）",
+    "quickNeedDensity": "体積と重量の換算は食材を選んでください。",
+    "quickNone": "— 指定なし（同じ種類のみ）—",
+    "swap": "入替",
+    "savedTitle": "保存済みレシピとバックアップ",
+    "saveNamePlaceholder": "レシピ名…",
+    "saveRecipe": "保存",
+    "recipeSaved": "端末に保存しました",
+    "savedEmpty": "保存済みレシピはまだありません。",
+    "loadLabel": "読込",
+    "deleteLabel": "削除",
+    "deletedItem": "削除しました",
+    "exportJson": "JSON出力",
+    "importJson": "JSON読込",
+    "backupDone": "JSONを保存しました",
+    "backupLoaded": "バックアップを復元しました",
+    "backupError": "無効なJSONファイルです",
+    "prefsTitle": "設定",
+    "cupStandardLabel": "カップ容量",
+    "fractionToggle": "分数表示 (½, ¾)",
+    "helpHow": "材料リストを貼り付け、**0.5× / 1.5× / 2× / 3×** または **人数** を変更すると即座に計算します。",
+    "helpDensity": "50種以上の食材密度で体積と重量を相互換算できます。**≈** は密度による概算です。",
+    "helpPrivacy": "**100% オフライン** で動作し、データは端末の外へ送信されません。",
+    "otherApps": "TaiOne の他のアプリ ↗",
+    "errorFallback": "エラーが発生しました。再読み込みしてください。",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "레시피 계량 변환기",
+    "beta": "Beta",
+    "servings": "인분",
+    "modeOriginal": "원래 단위",
+    "modeMetric": "미터법 (g/ml)",
+    "modeUs": "미국 (cup/tbsp)",
+    "tabScaled": "변환 결과",
+    "tabEdit": "재료 편집",
+    "inputHeading": "재료 목록",
+    "outputHeading": "변환 결과",
+    "inputPlaceholder": "한 줄에 한 재료씩 붙여넣기…",
+    "tempSafe": "오븐 온도는 배수가 적용되지 않습니다.",
+    "densityHint": "≈ 식재료 밀도 기반 추정치",
+    "noLines": "재료를 붙여넣으면 즉시 계산됩니다.",
+    "uncheckAll": "모두 해제",
+    "copyScaled": "결과 복사",
+    "share": "공유",
+    "copied": "결과를 복사했습니다",
+    "shared": "레시피를 공유했습니다",
+    "shareFailed": "클립보드에 복사했습니다",
+    "cleared": "목록을 비웠습니다",
+    "undo": "되돌리기",
+    "quickTitle": "빠른 단위 변환",
+    "quickAmount": "수량",
+    "quickFromLabel": "변환 전",
+    "quickToLabel": "변환 후",
+    "quickIngredient": "식재료 (부피↔무게)",
+    "quickNeedDensity": "부피와 무게 변환 시 식재료를 선택하세요.",
+    "quickNone": "— 선택 안 함 —",
+    "swap": "바꾸기",
+    "savedTitle": "저장된 레시피 및 백업",
+    "saveNamePlaceholder": "레시피 이름…",
+    "saveRecipe": "현재 저장",
+    "recipeSaved": "기기에 저장됨",
+    "savedEmpty": "저장된 레시피가 없습니다.",
+    "loadLabel": "불러오기",
+    "deleteLabel": "삭제",
+    "deletedItem": "삭제됨",
+    "exportJson": "JSON 내보내기",
+    "importJson": "JSON 가져오기",
+    "backupDone": "백업 저장 완료",
+    "backupLoaded": "백업 복원 완료",
+    "backupError": "잘못된 백업 파일",
+    "prefsTitle": "환경설정",
+    "cupStandardLabel": "계량컵 기준",
+    "fractionToggle": "분수 표시 (½, ¾)",
+    "helpHow": "재료 목록을 붙여넣고 **0.5× / 1.5× / 2× / 3×** 또는 **인분**을 조절하세요.",
+    "helpDensity": "50개 이상의 식재료 밀도로 컵/스푼과 그램을 변환합니다. **≈**는 추정치입니다.",
+    "helpPrivacy": "**100% 오프라인**으로 기기에서만 처리됩니다.",
+    "otherApps": "TaiOne의 다른 앱 보기 ↗",
+    "errorFallback": "오류가 발생했습니다. 새로고침해 주세요.",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요."
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Escalador de Recetas",
+    "beta": "Beta",
+    "servings": "Porciones",
+    "modeOriginal": "Original",
+    "modeMetric": "Métrico (g/ml)",
+    "modeUs": "EE. UU. (taza/cdta)",
+    "tabScaled": "Escalado",
+    "tabEdit": "Editar",
+    "inputHeading": "Ingredientes",
+    "outputHeading": "Lista escalada",
+    "inputPlaceholder": "Pega un ingrediente por línea…",
+    "tempSafe": "Las temperaturas del horno no se multiplican.",
+    "densityHint": "≈ Estimado según densidad",
+    "noLines": "Pega ingredientes para escalarlos al instante.",
+    "uncheckAll": "Desmarcar todo",
+    "copyScaled": "Copiar lista",
+    "share": "Compartir",
+    "copied": "Lista copiada",
+    "shared": "Receta compartida",
+    "shareFailed": "Resumen copiado",
+    "cleared": "Lista vaciada",
+    "undo": "Deshacer",
+    "quickTitle": "Conversor rápido",
+    "quickAmount": "Cantidad",
+    "quickFromLabel": "De",
+    "quickToLabel": "A",
+    "quickIngredient": "Ingrediente (volumen ↔ peso)",
+    "quickNeedDensity": "Elige un ingrediente para convertir volumen y peso.",
+    "quickNone": "— Ninguno —",
+    "swap": "Invertir",
+    "savedTitle": "Recetas guardadas y copia",
+    "saveNamePlaceholder": "Nombre de la receta…",
+    "saveRecipe": "Guardar actual",
+    "recipeSaved": "Guardada en este dispositivo",
+    "savedEmpty": "Aún no hay recetas guardadas.",
+    "loadLabel": "Cargar",
+    "deleteLabel": "Eliminar",
+    "deletedItem": "Receta eliminada",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "backupDone": "Copia JSON descargada",
+    "backupLoaded": "Copia restaurada",
+    "backupError": "Archivo JSON inválido",
+    "prefsTitle": "Preferencias",
+    "cupStandardLabel": "Tamaño de taza",
+    "fractionToggle": "Mostrar fracciones (½, ¾)",
+    "helpHow": "Pega ingredientes y pulsa **0.5× / 1.5× / 2× / 3×** o ajusta las **porciones**.",
+    "helpDensity": "Convierte tazas y gramos con más de 50 densidades. **≈** indica una estimación.",
+    "helpPrivacy": "Funciona **100 % sin conexión** y sin subir tus datos.",
+    "otherApps": "Más herramientas de TaiOne ↗",
+    "errorFallback": "Algo salió mal. Recarga la página.",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo."
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Escalador de Receitas",
+    "beta": "Beta",
+    "servings": "Porções",
+    "modeOriginal": "Original",
+    "modeMetric": "Métrico (g/ml)",
+    "modeUs": "EUA (xíc/col)",
+    "tabScaled": "Resultado",
+    "tabEdit": "Editar",
+    "inputHeading": "Ingredientes",
+    "outputHeading": "Lista ajustada",
+    "inputPlaceholder": "Cole um ingrediente por linha…",
+    "tempSafe": "Temperaturas do forno não são multiplicadas.",
+    "densityHint": "≈ Estimado por densidade",
+    "noLines": "Cole os ingredientes para ajustar imediatamente.",
+    "uncheckAll": "Desmarcar tudo",
+    "copyScaled": "Copiar lista",
+    "share": "Compartilhar",
+    "copied": "Lista copiada",
+    "shared": "Receita compartilhada",
+    "shareFailed": "Resumo copiado",
+    "cleared": "Lista limpa",
+    "undo": "Desfazer",
+    "quickTitle": "Conversor rápido",
+    "quickAmount": "Valor",
+    "quickFromLabel": "De",
+    "quickToLabel": "Para",
+    "quickIngredient": "Ingrediente (volume ↔ peso)",
+    "quickNeedDensity": "Escolha um ingrediente para converter volume e peso.",
+    "quickNone": "— Nenhum —",
+    "swap": "Trocar",
+    "savedTitle": "Receitas salvas e backup",
+    "saveNamePlaceholder": "Nome da receita…",
+    "saveRecipe": "Salvar atual",
+    "recipeSaved": "Salvo localmente",
+    "savedEmpty": "Nenhuma receita salva.",
+    "loadLabel": "Carregar",
+    "deleteLabel": "Excluir",
+    "deletedItem": "Receita removida",
+    "exportJson": "Exportar JSON",
+    "importJson": "Importar JSON",
+    "backupDone": "Backup JSON baixado",
+    "backupLoaded": "Backup restaurado",
+    "backupError": "Arquivo JSON inválido",
+    "prefsTitle": "Preferências",
+    "cupStandardLabel": "Tamanho da xícara",
+    "fractionToggle": "Mostrar frações (½, ¾)",
+    "helpHow": "Cole ingredientes e toque em **0.5× / 1.5× / 2× / 3×** ou ajuste **Porções**.",
+    "helpDensity": "Converte xícaras e gramas com mais de 50 densidades. **≈** indica estimativa.",
+    "helpPrivacy": "**100% offline**, tudo permanece no seu dispositivo.",
+    "otherApps": "Mais ferramentas de TaiOne ↗",
+    "errorFallback": "Algo deu errado. Recarregue a página.",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente."
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Calculateur de Recettes",
+    "beta": "Beta",
+    "servings": "Portions",
+    "modeOriginal": "Original",
+    "modeMetric": "Métrique (g/ml)",
+    "modeUs": "US (tasse/c.s.)",
+    "tabScaled": "Résultat",
+    "tabEdit": "Modifier",
+    "inputHeading": "Ingrédients",
+    "outputHeading": "Liste ajustée",
+    "inputPlaceholder": "Collez un ingrédient par ligne…",
+    "tempSafe": "Les températures du four ne sont pas multipliées.",
+    "densityHint": "≈ Estimé par densité",
+    "noLines": "Collez vos ingrédients pour les ajuster instantanément.",
+    "uncheckAll": "Tout décocher",
+    "copyScaled": "Copier la liste",
+    "share": "Partager",
+    "copied": "Liste copiée",
+    "shared": "Recette partagée",
+    "shareFailed": "Résumé copié",
+    "cleared": "Liste effacée",
+    "undo": "Annuler",
+    "quickTitle": "Convertisseur rapide",
+    "quickAmount": "Quantité",
+    "quickFromLabel": "De",
+    "quickToLabel": "Vers",
+    "quickIngredient": "Ingrédient (volume ↔ poids)",
+    "quickNeedDensity": "Choisissez un ingrédient pour convertir volume et poids.",
+    "quickNone": "— Aucun —",
+    "swap": "Inverser",
+    "savedTitle": "Recettes enregistrées et sauvegarde",
+    "saveNamePlaceholder": "Nom de la recette…",
+    "saveRecipe": "Enregistrer",
+    "recipeSaved": "Enregistré localement",
+    "savedEmpty": "Aucune recette enregistrée.",
+    "loadLabel": "Charger",
+    "deleteLabel": "Supprimer",
+    "deletedItem": "Recette supprimée",
+    "exportJson": "Exporter JSON",
+    "importJson": "Importer JSON",
+    "backupDone": "Sauvegarde JSON téléchargée",
+    "backupLoaded": "Sauvegarde restaurée",
+    "backupError": "Fichier JSON invalide",
+    "prefsTitle": "Préférences",
+    "cupStandardLabel": "Taille de tasse",
+    "fractionToggle": "Afficher les fractions (½, ¾)",
+    "helpHow": "Collez les ingrédients et choisissez **0.5× / 1.5× / 2× / 3×** ou **Portions**.",
+    "helpDensity": "Plus de 50 densités pour convertir volume et poids. **≈** indique une estimation.",
+    "helpPrivacy": "**100 % hors ligne**, rien ne quitte votre appareil.",
+    "otherApps": "Autres outils de TaiOne ↗",
+    "errorFallback": "Une erreur est survenue. Rechargez la page.",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Rezept-Umrechner",
+    "beta": "Beta",
+    "servings": "Portionen",
+    "modeOriginal": "Original",
+    "modeMetric": "Metrisch (g/ml)",
+    "modeUs": "US (Cup/EL)",
+    "tabScaled": "Umgerechnet",
+    "tabEdit": "Bearbeiten",
+    "inputHeading": "Zutatenliste",
+    "outputHeading": "Umgerechnete Zutaten",
+    "inputPlaceholder": "Eine Zutat pro Zeile einfügen…",
+    "tempSafe": "Ofentemperaturen werden nicht multipliziert.",
+    "densityHint": "≈ Nach Zutatendichte geschätzt",
+    "noLines": "Zutaten einfügen, um sie sofort umzurechnen.",
+    "uncheckAll": "Alle abwählen",
+    "copyScaled": "Ergebnis kopieren",
+    "share": "Teilen",
+    "copied": "Ergebnis kopiert",
+    "shared": "Rezept geteilt",
+    "shareFailed": "Zusammenfassung kopiert",
+    "cleared": "Zutaten gelöscht",
+    "undo": "Rückgängig",
+    "quickTitle": "Schnellumrechner",
+    "quickAmount": "Menge",
+    "quickFromLabel": "Von",
+    "quickToLabel": "Nach",
+    "quickIngredient": "Zutat (Volumen ↔ Gewicht)",
+    "quickNeedDensity": "Wähle eine Zutat für Volumen ↔ Gewicht.",
+    "quickNone": "— Keine —",
+    "swap": "Tauschen",
+    "savedTitle": "Gespeicherte Rezepte & Sicherung",
+    "saveNamePlaceholder": "Rezeptname…",
+    "saveRecipe": "Speichern",
+    "recipeSaved": "Lokal gespeichert",
+    "savedEmpty": "Noch keine Rezepte gespeichert.",
+    "loadLabel": "Laden",
+    "deleteLabel": "Löschen",
+    "deletedItem": "Rezept entfernt",
+    "exportJson": "JSON exportieren",
+    "importJson": "JSON importieren",
+    "backupDone": "JSON-Sicherung heruntergeladen",
+    "backupLoaded": "Sicherung wiederhergestellt",
+    "backupError": "Ungültige JSON-Datei",
+    "prefsTitle": "Einstellungen",
+    "cupStandardLabel": "Tassengröße",
+    "fractionToggle": "Brüche anzeigen (½, ¾)",
+    "helpHow": "Zutaten einfügen und **0.5× / 1.5× / 2× / 3×** oder **Portionen** wählen.",
+    "helpDensity": "Über 50 Dichten zur Umrechnung von Volumen und Gewicht. **≈** markiert Schätzwerte.",
+    "helpPrivacy": "**100 % offline**, alle Daten bleiben auf deinem Gerät.",
+    "otherApps": "Weitere Tools von TaiOne ↗",
+    "errorFallback": "Ein Fehler ist aufgetreten. Bitte neu laden.",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Convertitore Ricette",
+    "beta": "Beta",
+    "servings": "Porzioni",
+    "modeOriginal": "Originale",
+    "modeMetric": "Metrico (g/ml)",
+    "modeUs": "US (tazza/cuc.)",
+    "tabScaled": "Risultato",
+    "tabEdit": "Modifica",
+    "inputHeading": "Ingredienti",
+    "outputHeading": "Lista scalata",
+    "inputPlaceholder": "Incolla un ingrediente per riga…",
+    "tempSafe": "Le temperature del forno non vengono moltiplicate.",
+    "densityHint": "≈ Stimato per densità",
+    "noLines": "Incolla gli ingredienti per scalarli subito.",
+    "uncheckAll": "Deseleziona tutto",
+    "copyScaled": "Copia risultato",
+    "share": "Condividi",
+    "copied": "Lista copiata",
+    "shared": "Ricetta condivisa",
+    "shareFailed": "Riepilogo copiato",
+    "cleared": "Lista svuotata",
+    "undo": "Annulla",
+    "quickTitle": "Convertitore rapido",
+    "quickAmount": "Quantità",
+    "quickFromLabel": "Da",
+    "quickToLabel": "A",
+    "quickIngredient": "Ingrediente (volume ↔ peso)",
+    "quickNeedDensity": "Scegli un ingrediente per convertire volume e peso.",
+    "quickNone": "— Nessuno —",
+    "swap": "Inverti",
+    "savedTitle": "Ricette salvate e backup",
+    "saveNamePlaceholder": "Nome della ricetta…",
+    "saveRecipe": "Salva corrente",
+    "recipeSaved": "Salvata in locale",
+    "savedEmpty": "Nessuna ricetta salvata.",
+    "loadLabel": "Carica",
+    "deleteLabel": "Elimina",
+    "deletedItem": "Ricetta rimossa",
+    "exportJson": "Esporta JSON",
+    "importJson": "Importa JSON",
+    "backupDone": "Backup JSON scaricato",
+    "backupLoaded": "Backup ripristinato",
+    "backupError": "File JSON non valido",
+    "prefsTitle": "Preferenze",
+    "cupStandardLabel": "Misura tazza",
+    "fractionToggle": "Mostra frazioni (½, ¾)",
+    "helpHow": "Incolla gli ingredienti e tocca **0.5× / 1.5× / 2× / 3×** oppure regola **Porzioni**.",
+    "helpDensity": "Oltre 50 densità per convertire volume e peso. **≈** indica una stima.",
+    "helpPrivacy": "**100% offline**, nessun dato lascia il dispositivo.",
+    "otherApps": "Altri strumenti di TaiOne ↗",
+    "errorFallback": "Si è verificato un errore. Ricarica la pagina.",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova."
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Калькулятор рецептов",
+    "beta": "Beta",
+    "servings": "Порции",
+    "modeOriginal": "Исходные",
+    "modeMetric": "Метрич. (г/мл)",
+    "modeUs": "США (стакан/ст.л.)",
+    "tabScaled": "Результат",
+    "tabEdit": "Редактировать",
+    "inputHeading": "Ингредиенты",
+    "outputHeading": "Пересчёт",
+    "inputPlaceholder": "Вставьте по одному ингредиенту в строке…",
+    "tempSafe": "Температура духовки не умножается.",
+    "densityHint": "≈ Оценка по плотности продукта",
+    "noLines": "Вставьте ингредиенты для мгновенного пересчёта.",
+    "uncheckAll": "Снять отметки",
+    "copyScaled": "Копировать",
+    "share": "Поделиться",
+    "copied": "Список скопирован",
+    "shared": "Рецепт отправлен",
+    "shareFailed": "Сводка скопирована",
+    "cleared": "Список очищен",
+    "undo": "Отменить",
+    "quickTitle": "Быстрый конвертер",
+    "quickAmount": "Количество",
+    "quickFromLabel": "Из",
+    "quickToLabel": "В",
+    "quickIngredient": "Продукт (объём ↔ вес)",
+    "quickNeedDensity": "Выберите продукт для перевода объёма и веса.",
+    "quickNone": "— Не выбран —",
+    "swap": "Поменять",
+    "savedTitle": "Сохранённые рецепты и копия",
+    "saveNamePlaceholder": "Название рецепта…",
+    "saveRecipe": "Сохранить",
+    "recipeSaved": "Сохранено локально",
+    "savedEmpty": "Сохранённых рецептов нет.",
+    "loadLabel": "Открыть",
+    "deleteLabel": "Удалить",
+    "deletedItem": "Рецепт удалён",
+    "exportJson": "Экспорт JSON",
+    "importJson": "Импорт JSON",
+    "backupDone": "Резервная копия сохранена",
+    "backupLoaded": "Копия восстановлена",
+    "backupError": "Неверный файл JSON",
+    "prefsTitle": "Настройки",
+    "cupStandardLabel": "Объём стакана",
+    "fractionToggle": "Показывать дроби (½, ¾)",
+    "helpHow": "Вставьте список и нажмите **0.5× / 1.5× / 2× / 3×** или задайте **Порции**.",
+    "helpDensity": "Более 50 плотностей для перевода объёма в граммы. **≈** — приблизительное значение.",
+    "helpPrivacy": "**100% офлайн**, данные не покидают устройство.",
+    "otherApps": "Другие инструменты TaiOne ↗",
+    "errorFallback": "Произошла ошибка. Перезагрузите страницу.",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку."
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Tarif Ölçekleyici",
+    "beta": "Beta",
+    "servings": "Porsiyon",
+    "modeOriginal": "Orijinal",
+    "modeMetric": "Metrik (g/ml)",
+    "modeUs": "ABD (su b./y.k.)",
+    "tabScaled": "Sonuç",
+    "tabEdit": "Düzenle",
+    "inputHeading": "Malzemeler",
+    "outputHeading": "Ölçekli Liste",
+    "inputPlaceholder": "Her satıra bir malzeme yapıştırın…",
+    "tempSafe": "Fırın sıcaklıkları çarpılmaz.",
+    "densityHint": "≈ Yoğunluğa göre tahmin",
+    "noLines": "Anında ölçeklemek için malzeme yapıştırın.",
+    "uncheckAll": "Seçimleri kaldır",
+    "copyScaled": "Kopyala",
+    "share": "Paylaş",
+    "copied": "Liste kopyalandı",
+    "shared": "Tarif paylaşıldı",
+    "shareFailed": "Özet panoya kopyalandı",
+    "cleared": "Liste temizlendi",
+    "undo": "Geri al",
+    "quickTitle": "Hızlı Dönüştürücü",
+    "quickAmount": "Miktar",
+    "quickFromLabel": "Kaynak",
+    "quickToLabel": "Hedef",
+    "quickIngredient": "Malzeme (hacim ↔ ağırlık)",
+    "quickNeedDensity": "Hacim/ağırlık dönüşümü için malzeme seçin.",
+    "quickNone": "— Yok —",
+    "swap": "Değiştir",
+    "savedTitle": "Kayıtlı Tarifler ve Yedek",
+    "saveNamePlaceholder": "Tarif adı…",
+    "saveRecipe": "Kaydet",
+    "recipeSaved": "Cihaza kaydedildi",
+    "savedEmpty": "Kayıtlı tarif yok.",
+    "loadLabel": "Yükle",
+    "deleteLabel": "Sil",
+    "deletedItem": "Tarif silindi",
+    "exportJson": "JSON dışa aktar",
+    "importJson": "JSON içe aktar",
+    "backupDone": "JSON yedeği indirildi",
+    "backupLoaded": "Yedek geri yüklendi",
+    "backupError": "Geçersiz JSON dosyası",
+    "prefsTitle": "Tercihler",
+    "cupStandardLabel": "Su bardağı ölçüsü",
+    "fractionToggle": "Kesirleri göster (½, ¾)",
+    "helpHow": "Malzemeleri yapıştırıp **0.5× / 1.5× / 2× / 3×** veya **Porsiyon** seçin.",
+    "helpDensity": "50+ malzeme yoğunluğuyla hacim ve ağırlık çevirir. **≈** tahmini değerdir.",
+    "helpPrivacy": "**%100 çevrimdışı** çalışır, verileriniz cihazda kalır.",
+    "otherApps": "TaiOne’un diğer araçları ↗",
+    "errorFallback": "Bir hata oluştu. Sayfayı yenileyin.",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin."
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "حاسبة مقادير الوصفات",
+    "beta": "Beta",
+    "servings": "الحصص",
+    "modeOriginal": "الأصلي",
+    "modeMetric": "متري (جم/مل)",
+    "modeUs": "أمريكي (كوب/ملعقة)",
+    "tabScaled": "النتيجة",
+    "tabEdit": "تحرير",
+    "inputHeading": "المكونات",
+    "outputHeading": "المقادير المعدلة",
+    "inputPlaceholder": "ألصق مكونًا واحدًا في كل سطر…",
+    "tempSafe": "درجات حرارة الفرن لا تتضاعف.",
+    "densityHint": "≈ تقدير حسب كثافة المكون",
+    "noLines": "ألصق المكونات لتعديل الكميات فورًا.",
+    "uncheckAll": "إلغاء التحديد",
+    "copyScaled": "نسخ النتيجة",
+    "share": "مشاركة",
+    "copied": "تم نسخ القائمة",
+    "shared": "تمت مشاركة الوصفة",
+    "shareFailed": "تم نسخ الملخص",
+    "cleared": "تم المسح",
+    "undo": "تراجع",
+    "quickTitle": "محول سريع",
+    "quickAmount": "الكمية",
+    "quickFromLabel": "من",
+    "quickToLabel": "إلى",
+    "quickIngredient": "المكون (حجم ↔ وزن)",
+    "quickNeedDensity": "اختر مكونًا للتحويل بين الحجم والوزن.",
+    "quickNone": "— بدون —",
+    "swap": "تبديل",
+    "savedTitle": "الوصفات المحفوظة والنسخ الاحتياطي",
+    "saveNamePlaceholder": "اسم الوصفة…",
+    "saveRecipe": "حفظ",
+    "recipeSaved": "تم الحفظ محليًا",
+    "savedEmpty": "لا توجد وصفات محفوظة.",
+    "loadLabel": "تحميل",
+    "deleteLabel": "حذف",
+    "deletedItem": "تم حذف الوصفة",
+    "exportJson": "تصدير JSON",
+    "importJson": "استيراد JSON",
+    "backupDone": "تم تنزيل النسخة",
+    "backupLoaded": "تمت الاستعادة",
+    "backupError": "ملف JSON غير صالح",
+    "prefsTitle": "التفضيلات",
+    "cupStandardLabel": "حجم الكوب",
+    "fractionToggle": "إظهار الكسور (½، ¾)",
+    "helpHow": "ألصق المكونات واختر **0.5× / 1.5× / 2× / 3×** أو عدّل **الحصص**.",
+    "helpDensity": "أكثر من 50 مكونًا لتحويل الأكواب إلى غرامات. **≈** يشير إلى قيمة تقديرية.",
+    "helpPrivacy": "يعمل **دون اتصال 100%** وتبقى البيانات على جهازك.",
+    "otherApps": "أدوات أخرى من TaiOne ↗",
+    "errorFallback": "حدث خطأ. أعد تحميل الصفحة.",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا."
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "रेसिपी मात्रा परिवर्तक",
+    "beta": "Beta",
+    "servings": "सर्विंग्स",
+    "modeOriginal": "मूल",
+    "modeMetric": "मीट्रिक (g/ml)",
+    "modeUs": "US (कप/चम्मच)",
+    "tabScaled": "परिणाम",
+    "tabEdit": "संपादित करें",
+    "inputHeading": "सामग्री",
+    "outputHeading": "बदली मात्रा",
+    "inputPlaceholder": "हर पंक्ति में एक सामग्री पेस्ट करें…",
+    "tempSafe": "ओवन का तापमान गुणा नहीं होता।",
+    "densityHint": "≈ घनत्व आधारित अनुमान",
+    "noLines": "तुरंत बदलने के लिए सामग्री पेस्ट करें।",
+    "uncheckAll": "सभी हटाएँ",
+    "copyScaled": "कॉपी करें",
+    "share": "साझा करें",
+    "copied": "सूची कॉपी हुई",
+    "shared": "रेसिपी साझा हुई",
+    "shareFailed": "सारांश कॉपी हुआ",
+    "cleared": "सूची साफ़ हुई",
+    "undo": "पूर्ववत करें",
+    "quickTitle": "त्वरित कन्वर्टर",
+    "quickAmount": "मात्रा",
+    "quickFromLabel": "से",
+    "quickToLabel": "में",
+    "quickIngredient": "सामग्री (आयतन ↔ वज़न)",
+    "quickNeedDensity": "आयतन/वज़न बदलने के लिए सामग्री चुनें।",
+    "quickNone": "— कोई नहीं —",
+    "swap": "बदलें",
+    "savedTitle": "सहेजी रेसिपी और बैकअप",
+    "saveNamePlaceholder": "रेसिपी नाम…",
+    "saveRecipe": "सहेजें",
+    "recipeSaved": "स्थानीय रूप से सहेजा गया",
+    "savedEmpty": "कोई सहेजी रेसिपी नहीं।",
+    "loadLabel": "लोड करें",
+    "deleteLabel": "हटाएँ",
+    "deletedItem": "हटाया गया",
+    "exportJson": "JSON निर्यात",
+    "importJson": "JSON आयात",
+    "backupDone": "बैकअप डाउनलोड हुआ",
+    "backupLoaded": "बैकअप बहाल हुआ",
+    "backupError": "अमान्य JSON फ़ाइल",
+    "prefsTitle": "प्राथमिकताएँ",
+    "cupStandardLabel": "कप आकार",
+    "fractionToggle": "भिन्न दिखाएँ (½, ¾)",
+    "helpHow": "सामग्री पेस्ट कर **0.5× / 1.5× / 2× / 3×** या **सर्विंग्स** चुनें।",
+    "helpDensity": "50+ सामग्री के घनत्व से कप और ग्राम बदलें। **≈** अनुमान है।",
+    "helpPrivacy": "**100% ऑफ़लाइन**, डेटा आपके डिवाइस पर ही रहता है।",
+    "otherApps": "TaiOne के अन्य टूल ↗",
+    "errorFallback": "कुछ गलत हुआ। कृपया रीलोड करें।",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "রেসিপি পরিমাপক",
+    "beta": "Beta",
+    "servings": "পরিবেশন",
+    "modeOriginal": "মূল",
+    "modeMetric": "মেট্রিক (g/ml)",
+    "modeUs": "US (কাপ/চামচ)",
+    "tabScaled": "ফলাফল",
+    "tabEdit": "সম্পাদনা",
+    "inputHeading": "উপকরণ",
+    "outputHeading": "পরিবর্তিত তালিকা",
+    "inputPlaceholder": "প্রতি লাইনে একটি উপকরণ পেস্ট করুন…",
+    "tempSafe": "ওভেনের তাপমাত্রা গুণ হয় না।",
+    "densityHint": "≈ ঘনত্ব অনুযায়ী আনুমানিক",
+    "noLines": "সাথে সাথে হিসাব করতে উপকরণ পেস্ট করুন।",
+    "uncheckAll": "সব টিক তুলুন",
+    "copyScaled": "কপি করুন",
+    "share": "শেয়ার করুন",
+    "copied": "তালিকা কপি হয়েছে",
+    "shared": "শেয়ার সম্পন্ন",
+    "shareFailed": "সারাংশ কপি হয়েছে",
+    "cleared": "তালিকা মুছেছে",
+    "undo": "পূর্বাবস্থায় ফেরান",
+    "quickTitle": "দ্রুত রূপান্তর",
+    "quickAmount": "পরিমাণ",
+    "quickFromLabel": "থেকে",
+    "quickToLabel": "এ",
+    "quickIngredient": "উপকরণ (আয়তন ↔ ওজন)",
+    "quickNeedDensity": "আয়তন ও ওজন রূপান্তরে উপকরণ বেছে নিন।",
+    "quickNone": "— কোনোটি নয় —",
+    "swap": "বদল",
+    "savedTitle": "সংরক্ষিত রেসিপি ও ব্যাকআপ",
+    "saveNamePlaceholder": "রেসিপির নাম…",
+    "saveRecipe": "সংরক্ষণ",
+    "recipeSaved": "ডিভাইসে সংরক্ষিত",
+    "savedEmpty": "কোনো সংরক্ষিত রেসিপি নেই।",
+    "loadLabel": "লোড",
+    "deleteLabel": "মুছুন",
+    "deletedItem": "মুছে ফেলা হয়েছে",
+    "exportJson": "JSON রপ্তানি",
+    "importJson": "JSON আমদানি",
+    "backupDone": "ব্যাকআপ ডাউনলোড হয়েছে",
+    "backupLoaded": "ব্যাকআপ পুনরুদ্ধার হয়েছে",
+    "backupError": "অবৈধ JSON ফাইল",
+    "prefsTitle": "পছন্দসমূহ",
+    "cupStandardLabel": "কাপের মাপ",
+    "fractionToggle": "ভগ্নাংশ দেখান (½, ¾)",
+    "helpHow": "উপকরণ পেস্ট করে **0.5× / 1.5× / 2× / 3×** অথবা **পরিবেশন** নির্বাচন করুন।",
+    "helpDensity": "৫০+ উপকরণের ঘনত্ব দিয়ে কাপ ও গ্রাম রূপান্তর। **≈** আনুমানিক মান।",
+    "helpPrivacy": "**১০০% অফলাইন**, সব ডেটা আপনার ডিভাইসেই থাকে।",
+    "otherApps": "TaiOne-এর আরও টুল ↗",
+    "errorFallback": "সমস্যা হয়েছে। পেজটি রিলোড করুন।",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Pengubah Takaran Resep",
+    "beta": "Beta",
+    "servings": "Porsi",
+    "modeOriginal": "Asli",
+    "modeMetric": "Metrik (g/ml)",
+    "modeUs": "AS (gelas/sdm)",
+    "tabScaled": "Hasil",
+    "tabEdit": "Ubah",
+    "inputHeading": "Bahan",
+    "outputHeading": "Daftar Hasil",
+    "inputPlaceholder": "Tempel satu bahan per baris…",
+    "tempSafe": "Suhu oven tidak dikalikan.",
+    "densityHint": "≈ Estimasi berdasarkan massa jenis",
+    "noLines": "Tempel daftar bahan untuk langsung mengubah porsi.",
+    "uncheckAll": "Hapus centang",
+    "copyScaled": "Salin hasil",
+    "share": "Bagikan",
+    "copied": "Daftar disalin",
+    "shared": "Resep dibagikan",
+    "shareFailed": "Ringkasan disalin",
+    "cleared": "Bahan dikosongkan",
+    "undo": "Urungkan",
+    "quickTitle": "Konverter Cepat",
+    "quickAmount": "Jumlah",
+    "quickFromLabel": "Dari",
+    "quickToLabel": "Ke",
+    "quickIngredient": "Bahan (volume ↔ berat)",
+    "quickNeedDensity": "Pilih bahan untuk konversi volume dan berat.",
+    "quickNone": "— Tidak ada —",
+    "swap": "Tukar",
+    "savedTitle": "Resep Tersimpan & Cadangan",
+    "saveNamePlaceholder": "Nama resep…",
+    "saveRecipe": "Simpan",
+    "recipeSaved": "Disimpan lokal",
+    "savedEmpty": "Belum ada resep tersimpan.",
+    "loadLabel": "Muat",
+    "deleteLabel": "Hapus",
+    "deletedItem": "Resep dihapus",
+    "exportJson": "Ekspor JSON",
+    "importJson": "Impor JSON",
+    "backupDone": "Cadangan JSON diunduh",
+    "backupLoaded": "Cadangan dipulihkan",
+    "backupError": "File JSON tidak valid",
+    "prefsTitle": "Preferensi",
+    "cupStandardLabel": "Ukuran gelas ukur",
+    "fractionToggle": "Tampilkan pecahan (½, ¾)",
+    "helpHow": "Tempel bahan lalu ketuk **0.5× / 1.5× / 2× / 3×** atau ubah **Porsi**.",
+    "helpDensity": "50+ massa jenis bahan untuk konversi volume dan berat. **≈** adalah estimasi.",
+    "helpPrivacy": "**100% luring**, data tetap di perangkat Anda.",
+    "otherApps": "Alat lain dari TaiOne ↗",
+    "errorFallback": "Terjadi kesalahan. Muat ulang halaman.",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi."
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Quy đổi công thức nấu ăn",
+    "beta": "Beta",
+    "servings": "Khẩu phần",
+    "modeOriginal": "Gốc",
+    "modeMetric": "Hệ mét (g/ml)",
+    "modeUs": "Mỹ (cup/thìa)",
+    "tabScaled": "Kết quả",
+    "tabEdit": "Chỉnh sửa",
+    "inputHeading": "Nguyên liệu",
+    "outputHeading": "Danh sách quy đổi",
+    "inputPlaceholder": "Dán mỗi dòng một nguyên liệu…",
+    "tempSafe": "Nhiệt độ lò không bị nhân lên.",
+    "densityHint": "≈ Ước tính theo khối lượng riêng",
+    "noLines": "Dán nguyên liệu để quy đổi ngay.",
+    "uncheckAll": "Bỏ chọn hết",
+    "copyScaled": "Sao chép",
+    "share": "Chia sẻ",
+    "copied": "Đã sao chép kết quả",
+    "shared": "Đã chia sẻ công thức",
+    "shareFailed": "Đã sao chép tóm tắt",
+    "cleared": "Đã xóa danh sách",
+    "undo": "Hoàn tác",
+    "quickTitle": "Đổi đơn vị nhanh",
+    "quickAmount": "Số lượng",
+    "quickFromLabel": "Từ",
+    "quickToLabel": "Sang",
+    "quickIngredient": "Nguyên liệu (thể tích ↔ khối lượng)",
+    "quickNeedDensity": "Chọn nguyên liệu để đổi giữa thể tích và khối lượng.",
+    "quickNone": "— Không chọn —",
+    "swap": "Đảo",
+    "savedTitle": "Công thức đã lưu & sao lưu",
+    "saveNamePlaceholder": "Tên công thức…",
+    "saveRecipe": "Lưu",
+    "recipeSaved": "Đã lưu trên máy",
+    "savedEmpty": "Chưa có công thức nào.",
+    "loadLabel": "Mở",
+    "deleteLabel": "Xóa",
+    "deletedItem": "Đã xóa",
+    "exportJson": "Xuất JSON",
+    "importJson": "Nhập JSON",
+    "backupDone": "Đã tải bản sao lưu",
+    "backupLoaded": "Đã khôi phục bản sao lưu",
+    "backupError": "Tệp JSON không hợp lệ",
+    "prefsTitle": "Tùy chọn",
+    "cupStandardLabel": "Dung tích cốc",
+    "fractionToggle": "Hiện phân số (½, ¾)",
+    "helpHow": "Dán nguyên liệu rồi chọn **0.5× / 1.5× / 2× / 3×** hoặc chỉnh **Khẩu phần**.",
+    "helpDensity": "Hơn 50 nguyên liệu để quy đổi thể tích sang gam. **≈** là ước tính.",
+    "helpPrivacy": "Hoạt động **100% ngoại tuyến**, dữ liệu luôn ở trên thiết bị.",
+    "otherApps": "Công cụ khác của TaiOne ↗",
+    "errorFallback": "Đã xảy ra lỗi. Hãy tải lại trang.",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại."
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "เครื่องคำนวณสูตรอาหาร",
+    "beta": "Beta",
+    "servings": "จำนวนเสิร์ฟ",
+    "modeOriginal": "เดิม",
+    "modeMetric": "เมตริก (g/ml)",
+    "modeUs": "สหรัฐฯ (ถ้วย/ชต.)",
+    "tabScaled": "ผลลัพธ์",
+    "tabEdit": "แก้ไข",
+    "inputHeading": "ส่วนผสม",
+    "outputHeading": "รายการที่ปรับแล้ว",
+    "inputPlaceholder": "วางส่วนผสมบรรทัดละหนึ่งรายการ…",
+    "tempSafe": "อุณหภูมิเตาอบจะไม่ถูกคูณเพิ่ม",
+    "densityHint": "≈ ค่าประมาณจากความหนาแน่น",
+    "noLines": "วางส่วนผสมเพื่อคำนวณทันที",
+    "uncheckAll": "ยกเลิกการเลือก",
+    "copyScaled": "คัดลอก",
+    "share": "แชร์",
+    "copied": "คัดลอกแล้ว",
+    "shared": "แชร์สูตรแล้ว",
+    "shareFailed": "คัดลอกสรุปแล้ว",
+    "cleared": "ล้างรายการแล้ว",
+    "undo": "เลิกทำ",
+    "quickTitle": "ตัวแปลงด่วน",
+    "quickAmount": "จำนวน",
+    "quickFromLabel": "จาก",
+    "quickToLabel": "เป็น",
+    "quickIngredient": "วัตถุดิบ (ปริมาตร ↔ น้ำหนัก)",
+    "quickNeedDensity": "เลือกวัตถุดิบเพื่อแปลงปริมาตรกับน้ำหนัก",
+    "quickNone": "— ไม่ระบุ —",
+    "swap": "สลับ",
+    "savedTitle": "สูตรที่บันทึกและสำรองข้อมูล",
+    "saveNamePlaceholder": "ชื่อสูตร…",
+    "saveRecipe": "บันทึก",
+    "recipeSaved": "บันทึกในเครื่องแล้ว",
+    "savedEmpty": "ยังไม่มีสูตรที่บันทึก",
+    "loadLabel": "โหลด",
+    "deleteLabel": "ลบ",
+    "deletedItem": "ลบสูตรแล้ว",
+    "exportJson": "ส่งออก JSON",
+    "importJson": "นำเข้า JSON",
+    "backupDone": "ดาวน์โหลดไฟล์สำรองแล้ว",
+    "backupLoaded": "กู้คืนข้อมูลแล้ว",
+    "backupError": "ไฟล์ JSON ไม่ถูกต้อง",
+    "prefsTitle": "การตั้งค่า",
+    "cupStandardLabel": "ขนาดถ้วยตวง",
+    "fractionToggle": "แสดงเศษส่วน (½, ¾)",
+    "helpHow": "วางรายการส่วนผสมแล้วกด **0.5× / 1.5× / 2× / 3×** หรือปรับ **จำนวนเสิร์ฟ**",
+    "helpDensity": "รองรับความหนาแน่นวัตถุดิบกว่า 50 ชนิด **≈** คือค่าประมาณ",
+    "helpPrivacy": "ทำงานแบบ **ออฟไลน์ 100%** ข้อมูลอยู่ในเครื่องของคุณเท่านั้น",
+    "otherApps": "เครื่องมืออื่นของ TaiOne ↗",
+    "errorFallback": "เกิดข้อผิดพลาด โปรดโหลดหน้าใหม่",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure offline culinary parsing, scaling, unit conversion & ingredient density engine.
+// Zero external dependencies; works identically in browsers, offline HTML, and Node tests.
+const RecipeEngine = (() => {
+  // Standard kitchen cup volume options (ml)
+  const CUP_STANDARDS = {
+    us: { id: 'us', ml: 240, labelEn: 'US Kitchen (240 ml)', labelZh: '美式標準杯 (240 ml)' },
+    metric: { id: 'metric', ml: 250, labelEn: 'Metric (250 ml)', labelZh: '公制量杯 (250 ml)' },
+    jp: { id: 'jp', ml: 200, labelEn: 'Japanese / Taiwan (200 ml)', labelZh: '日式 / 台灣量杯 (200 ml)' }
+  };
+
+  // Densities expressed in g/ml (based on standard culinary references: King Arthur Baking & USDA).
+  const DENSITIES = [
+    { id: 'all-purpose-flour', en: 'All-purpose flour', zh: '中筋麵粉', gPerMl: 120 / 240,
+      keys: ['all-purpose flour', 'all purpose flour', 'ap flour', 'plain flour', 'universal flour', '中筋麵粉', '中筋面粉', '通用麵粉', '通用面粉', '麵粉', '面粉', 'flour', '薄力粉', '小麦粉', 'farine', 'mehl', 'harina'] },
+    { id: 'bread-flour', en: 'Bread flour', zh: '高筋麵粉', gPerMl: 127 / 240,
+      keys: ['bread flour', 'strong flour', 'high-protein flour', '高筋麵粉', '高筋面粉', '強力粉'] },
+    { id: 'cake-flour', en: 'Cake flour', zh: '低筋麵粉', gPerMl: 113 / 240,
+      keys: ['cake flour', 'pastry flour', 'soft flour', '低筋麵粉', '低筋面粉', '低粉'] },
+    { id: 'whole-wheat-flour', en: 'Whole wheat flour', zh: '全麥麵粉', gPerMl: 128 / 240,
+      keys: ['whole wheat flour', 'wholemeal flour', 'whole grain flour', '全麥麵粉', '全麦面粉', '全麥粉', '全粒粉'] },
+    { id: 'almond-flour', en: 'Almond flour', zh: '杏仁粉', gPerMl: 96 / 240,
+      keys: ['almond flour', 'almond meal', '杏仁粉'] },
+    { id: 'rice-flour', en: 'Rice flour', zh: '在來米粉／糯米粉', gPerMl: 145 / 240,
+      keys: ['glutinous rice flour', 'rice flour', '糯米粉', '在來米粉', '在来米粉', '粘米粉', '米粉'] },
+    { id: 'cornstarch', en: 'Cornstarch / Tapioca starch', zh: '玉米粉／太白粉', gPerMl: 128 / 240,
+      keys: ['cornstarch', 'corn starch', 'potato starch', 'tapioca starch', 'arrowroot', '玉米粉', '太白粉', '地瓜粉', '樹薯粉', '木薯粉', '生粉', '澱粉', '淀粉', '片栗粉'] },
+    { id: 'cocoa-powder', en: 'Cocoa powder', zh: '可可粉', gPerMl: 85 / 240,
+      keys: ['dutch cocoa', 'cocoa powder', 'cacao powder', 'unsweetened cocoa', '可可粉', '純可可粉', 'ココア'] },
+    { id: 'matcha', en: 'Matcha powder', zh: '抹茶粉', gPerMl: 80 / 240,
+      keys: ['matcha powder', 'matcha', '抹茶粉', '抹茶'] },
+    { id: 'milk-powder', en: 'Milk powder', zh: '奶粉', gPerMl: 100 / 240,
+      keys: ['milk powder', 'dry milk', '全脂奶粉', '脫脂奶粉', '奶粉'] },
+    { id: 'rolled-oats', en: 'Rolled oats', zh: '燕麥片', gPerMl: 90 / 240,
+      keys: ['rolled oats', 'old-fashioned oats', 'quick oats', 'oatmeal', 'oats', '燕麥片', '燕麦片', '燕麥', '燕麦', 'オートミール'] },
+    { id: 'breadcrumbs', en: 'Breadcrumbs / Panko', zh: '麵包粉', gPerMl: 108 / 240,
+      keys: ['panko breadcrumbs', 'breadcrumbs', 'bread crumbs', 'panko', '麵包粉', '面包粉', 'パン粉'] },
+    { id: 'powdered-sugar', en: 'Powdered sugar', zh: '糖粉', gPerMl: 120 / 240,
+      keys: ['powdered sugar', 'icing sugar', 'confectioners sugar', "confectioners' sugar", '糖粉', '防潮糖粉', '粉砂糖'] },
+    { id: 'brown-sugar', en: 'Brown sugar (packed)', zh: '黑糖／紅糖（壓實）', gPerMl: 213 / 240,
+      keys: ['dark brown sugar', 'light brown sugar', 'brown sugar', 'muscovado', '黑糖', '紅糖', '红糖', '黃糖', '黄糖', '三溫糖', '黒糖'] },
+    { id: 'granulated-sugar', en: 'Granulated sugar', zh: '細砂糖／白糖', gPerMl: 200 / 240,
+      keys: ['granulated sugar', 'white sugar', 'caster sugar', 'cane sugar', 'raw sugar', '細砂糖', '细砂糖', '白砂糖', '二號砂糖', '二砂', '砂糖', '白糖', '上白糖', 'sugar', 'sucre', 'zucker', 'azúcar'] },
+    { id: 'honey', en: 'Honey', zh: '蜂蜜', gPerMl: 340 / 240,
+      keys: ['honey', '蜂蜜', 'はちみつ', 'miel'] },
+    { id: 'maple-syrup', en: 'Maple syrup', zh: '楓糖漿', gPerMl: 315 / 240,
+      keys: ['maple syrup', '楓糖漿', '枫糖浆', '楓糖', 'メープルシロップ'] },
+    { id: 'corn-syrup', en: 'Corn syrup / Maltose', zh: '玉米糖漿／麥芽糖', gPerMl: 328 / 240,
+      keys: ['corn syrup', 'golden syrup', 'maltose', 'agave', '玉米糖漿', '麥芽糖', '水飴'] },
+    { id: 'molasses', en: 'Molasses', zh: '糖蜜', gPerMl: 330 / 240,
+      keys: ['molasses', 'treacle', '糖蜜'] },
+    { id: 'butter', en: 'Butter', zh: '奶油', gPerMl: 227 / 240,
+      keys: ['unsalted butter', 'salted butter', 'melted butter', 'softened butter', 'butter', '無鹽奶油', '无盐奶油', '有鹽奶油', '有盐奶油', '發酵奶油', '奶油', '黃油', '黄油', '牛油', 'バター', 'beurre'] },
+    { id: 'peanut-butter', en: 'Peanut butter', zh: '花生醬', gPerMl: 258 / 240,
+      keys: ['peanut butter', 'almond butter', 'tahini', 'sesame paste', '花生醬', '花生酱', '芝麻醬', '芝麻酱'] },
+    { id: 'oil', en: 'Cooking oil', zh: '液態油（橄欖／沙拉／香油）', gPerMl: 218 / 240,
+      keys: ['olive oil', 'vegetable oil', 'canola oil', 'sesame oil', 'sunflower oil', 'avocado oil', 'coconut oil', 'neutral oil', 'cooking oil', 'oil', '橄欖油', '橄榄油', '沙拉油', '植物油', '葵花油', '芥花油', '酪梨油', '椰子油', '芝麻油', '香油', '麻油', '食用油', '油', 'サラダ油', 'オリーブオイル'] },
+    { id: 'water', en: 'Water', zh: '水', gPerMl: 1.0,
+      keys: ['warm water', 'cold water', 'ice water', 'hot water', 'boiling water', 'water', '溫水', '温水', '冰水', '冷水', '熱水', '热水', '開水', '开水', '清水', '水', 'eau', 'wasser'] },
+    { id: 'milk', en: 'Milk / Soy milk', zh: '牛奶／豆漿', gPerMl: 1.03,
+      keys: ['whole milk', 'skim milk', 'almond milk', 'oat milk', 'soy milk', 'milk', '鮮奶', '鲜奶', '全脂牛奶', '低脂牛奶', '牛奶', '豆漿', '豆浆', '牛乳', 'lait'] },
+    { id: 'heavy-cream', en: 'Heavy cream', zh: '鮮奶油', gPerMl: 0.99,
+      keys: ['heavy whipping cream', 'whipping cream', 'heavy cream', 'double cream', 'fresh cream', '動物性鮮奶油', '鮮奶油', '淡奶油', '生クリーム'] },
+    { id: 'coconut-milk', en: 'Coconut milk', zh: '椰奶', gPerMl: 1.01,
+      keys: ['coconut milk', 'coconut cream', '椰奶', '椰漿', '椰浆'] },
+    { id: 'yogurt', en: 'Yogurt / Buttermilk', zh: '優格／酪奶', gPerMl: 1.02,
+      keys: ['greek yogurt', 'plain yogurt', 'yogurt', 'yoghurt', 'buttermilk', '無糖優格', '優格', '酸奶', '優酪乳', '酪奶', 'ヨーグルト'] },
+    { id: 'sour-cream', en: 'Sour cream', zh: '酸奶油', gPerMl: 0.96,
+      keys: ['sour cream', 'crème fraîche', '酸奶油'] },
+    { id: 'cream-cheese', en: 'Cream cheese', zh: '奶油乳酪', gPerMl: 232 / 240,
+      keys: ['cream cheese', 'mascarpone', 'ricotta', '奶油乳酪', '奶油芝士', '馬斯卡彭', 'クリームチーズ'] },
+    { id: 'shredded-cheese', en: 'Shredded / Grated cheese', zh: '起司絲／起司粉', gPerMl: 100 / 240,
+      keys: ['shredded cheese', 'grated parmesan', 'parmesan cheese', 'parmesan', 'cheddar', 'mozzarella', '起司絲', '起司粉', '乳酪絲', '芝士碎', '帕瑪森起司', '帕瑪森'] },
+    { id: 'mayonnaise', en: 'Mayonnaise', zh: '美乃滋', gPerMl: 220 / 240,
+      keys: ['mayonnaise', 'mayo', '美乃滋', '沙拉醬', '蛋黃醬', 'マヨネーズ'] },
+    { id: 'soy-sauce', en: 'Soy sauce', zh: '醬油', gPerMl: 1.15,
+      keys: ['dark soy sauce', 'light soy sauce', 'soy sauce', 'tamari', '薄鹽醬油', '醬油膏', '生抽', '老抽', '醬油', '酱油', '醤油'] },
+    { id: 'oyster-sauce', en: 'Oyster sauce', zh: '蠔油', gPerMl: 1.28,
+      keys: ['oyster sauce', '蠔油', '蚝油', 'オイスターソース'] },
+    { id: 'fish-sauce', en: 'Fish sauce', zh: '魚露', gPerMl: 1.16,
+      keys: ['fish sauce', '魚露', '鱼露', 'ナンプラー'] },
+    { id: 'miso', en: 'Miso paste', zh: '味噌', gPerMl: 275 / 240,
+      keys: ['miso paste', 'white miso', 'red miso', 'miso', '白味噌', '紅味噌', '味噌', 'みそ'] },
+    { id: 'vinegar', en: 'Vinegar', zh: '醋', gPerMl: 1.01,
+      keys: ['apple cider vinegar', 'balsamic vinegar', 'rice vinegar', 'white vinegar', 'black vinegar', 'vinegar', '蘋果醋', '烏醋', '黑醋', '白醋', '米醋', '陳醋', '醋', '酢'] },
+    { id: 'mirin', en: 'Mirin', zh: '味霖', gPerMl: 1.10,
+      keys: ['mirin', '味霖', '味醂', 'みりん'] },
+    { id: 'cooking-wine', en: 'Rice wine / Broth / Stock', zh: '米酒／高湯', gPerMl: 1.00,
+      keys: ['chicken broth', 'beef broth', 'vegetable broth', 'chicken stock', 'rice wine', 'shaoxing wine', 'sake', 'broth', 'stock', '高湯', '高汤', '雞高湯', '米酒', '料理米酒', '紹興酒', '清酒', '酒', 'だし'] },
+    { id: 'tomato-paste', en: 'Tomato paste', zh: '番茄糊', gPerMl: 262 / 240,
+      keys: ['tomato paste', '番茄糊', '番茄膏'] },
+    { id: 'ketchup', en: 'Ketchup', zh: '番茄醬', gPerMl: 1.00,
+      keys: ['ketchup', 'tomato sauce', '番茄醬', '番茄酱', 'ケチャップ'] },
+    { id: 'kosher-salt', en: 'Kosher / Flaky salt', zh: '粗鹽／海鹽', gPerMl: 0.72,
+      keys: ['kosher salt', 'flaky salt', 'coarse salt', '粗鹽', '海鹽', '海盐'] },
+    { id: 'salt', en: 'Table salt', zh: '細鹽／食鹽', gPerMl: 1.22,
+      keys: ['table salt', 'fine salt', 'sea salt', 'salt', '細鹽', '食鹽', '盐', '鹽', 'sel', 'salz'] },
+    { id: 'baking-powder', en: 'Baking powder', zh: '泡打粉', gPerMl: 0.80,
+      keys: ['baking powder', '泡打粉', 'ベーキングパウダー'] },
+    { id: 'baking-soda', en: 'Baking soda', zh: '小蘇打粉', gPerMl: 0.92,
+      keys: ['baking soda', 'bicarbonate of soda', '小蘇打粉', '小蘇打', '小苏打', '重曹'] },
+    { id: 'yeast', en: 'Instant / Dry yeast', zh: '酵母粉', gPerMl: 0.62,
+      keys: ['instant yeast', 'active dry yeast', 'dry yeast', 'yeast', '速發酵母', '乾酵母', '酵母粉', '酵母'] },
+    { id: 'vanilla-extract', en: 'Vanilla extract', zh: '香草精', gPerMl: 0.88,
+      keys: ['vanilla extract', 'vanilla essence', 'vanilla', '香草精', '香草莢醬'] },
+    { id: 'cinnamon', en: 'Ground cinnamon / Spices', zh: '肉桂粉', gPerMl: 0.56,
+      keys: ['ground cinnamon', 'cinnamon', 'five spice', 'curry powder', 'paprika', '肉桂粉', '五香粉', '咖哩粉'] },
+    { id: 'black-pepper', en: 'Black pepper', zh: '黑胡椒', gPerMl: 0.48,
+      keys: ['black pepper', 'white pepper', 'pepper', '黑胡椒', '白胡椒', '胡椒粉', '胡椒'] },
+    { id: 'garlic-powder', en: 'Garlic / Onion powder', zh: '蒜粉／洋蔥粉', gPerMl: 0.62,
+      keys: ['garlic powder', 'onion powder', '蒜粉', '洋蔥粉'] },
+    { id: 'rice', en: 'Uncooked rice', zh: '白米', gPerMl: 185 / 240,
+      keys: ['uncooked rice', 'white rice', 'jasmine rice', 'sushi rice', 'basmati rice', 'rice', '白米', '糯米', '長米', '米'] },
+    { id: 'brown-rice', en: 'Brown rice', zh: '糙米', gPerMl: 195 / 240,
+      keys: ['brown rice', '糙米'] },
+    { id: 'chocolate-chips', en: 'Chocolate chips', zh: '巧克力豆', gPerMl: 170 / 240,
+      keys: ['chocolate chips', 'choc chips', 'chopped chocolate', 'dark chocolate', '巧克力豆', '巧克力碎', '可可豆', '巧克力'] },
+    { id: 'nuts', en: 'Chopped nuts', zh: '堅果（核桃／杏仁／腰果）', gPerMl: 120 / 240,
+      keys: ['walnuts', 'almonds', 'pecans', 'cashews', 'peanuts', 'hazelnuts', 'nuts', '核桃', '杏仁', '胡桃', '腰果', '花生', '堅果', '坚果'] },
+    { id: 'raisins', en: 'Raisins / Dried fruit', zh: '葡萄乾／果乾', gPerMl: 145 / 240,
+      keys: ['dried cranberries', 'raisins', 'currants', '葡萄乾', '蔓越莓乾', '果乾'] },
+    { id: 'sesame-seeds', en: 'Sesame seeds', zh: '白芝麻／黑芝麻', gPerMl: 144 / 240,
+      keys: ['sesame seeds', 'white sesame', 'black sesame', '白芝麻', '黑芝麻', '芝麻'] },
+    { id: 'lemon-juice', en: 'Lemon / Lime juice', zh: '檸檬汁', gPerMl: 1.02,
+      keys: ['lemon juice', 'lime juice', 'orange juice', '檸檬汁', '莱姆汁', '柳橙汁'] }
+  ];
+
+  // Build sorted lookup table (longest keyword first so specifics beat generics)
+  const KEYWORD_INDEX = [];
+  for (const item of DENSITIES) {
+    for (const k of item.keys) {
+      KEYWORD_INDEX.push({ key: k.toLowerCase(), isCjk: /[\u3040-\u9fff]/.test(k), item });
+    }
+  }
+  KEYWORD_INDEX.sort((a, b) => b.key.length - a.key.length);
+
+  function matchDensity(text) {
+    if (!text) return null;
+    const lower = text.toLowerCase();
+    for (const entry of KEYWORD_INDEX) {
+      if (entry.isCjk) {
+        if (lower.includes(entry.key)) return entry.item;
+      } else {
+        const escaped = entry.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, 'i');
+        if (re.test(lower)) return entry.item;
+      }
+    }
+    return null;
+  }
+
+  // Unit definitions: base volume = ml (using selected cup standard), base mass = g.
+  const UNITS = [
+    // Volume
+    { id: 'cup', kind: 'vol', toBase: cup => cup, zh: '杯', en: 'cup', enPl: 'cups',
+      tokens: ['cups', 'cup', 'c.', 'c', '量杯', '杯'] },
+    { id: 'tbsp', kind: 'vol', toBase: () => 15, zh: '大匙', en: 'tbsp', enPl: 'tbsp',
+      tokens: ['tablespoons', 'tablespoon', 'tbsp.', 'tbsp', 'tbs.', 'tbs', 'T', '大匙', '湯匙', '汤匙', '大さじ'] },
+    { id: 'tsp', kind: 'vol', toBase: () => 5, zh: '小匙', en: 'tsp', enPl: 'tsp',
+      tokens: ['teaspoons', 'teaspoon', 'tsp.', 'tsp', 't.', 't', '小匙', '茶匙', '小さじ'] },
+    { id: 'floz', kind: 'vol', toBase: () => 29.5735, zh: '液量盎司', en: 'fl oz', enPl: 'fl oz',
+      tokens: ['fluid ounces', 'fluid ounce', 'fl. oz.', 'fl oz', 'floz', '液量盎司'] },
+    { id: 'l', kind: 'vol', toBase: () => 1000, zh: '公升', en: 'L', enPl: 'L',
+      tokens: ['liters', 'liter', 'litres', 'litre', 'L', 'l', '公升', '升'] },
+    { id: 'ml', kind: 'vol', toBase: () => 1, zh: 'ml', en: 'ml', enPl: 'ml',
+      tokens: ['milliliters', 'milliliter', 'millilitres', 'millilitre', 'ml', 'mL', 'cc', 'c.c.', '毫升', '西西'] },
+    // Mass
+    { id: 'kg', kind: 'mass', toBase: () => 1000, zh: '公斤', en: 'kg', enPl: 'kg',
+      tokens: ['kilograms', 'kilogram', 'kgs', 'kg', '公斤', '千克'] },
+    { id: 'g', kind: 'mass', toBase: () => 1, zh: '克', en: 'g', enPl: 'g',
+      tokens: ['grams', 'gram', 'g.', 'g', '公克', '克'] },
+    { id: 'mg', kind: 'mass', toBase: () => 0.001, zh: '毫克', en: 'mg', enPl: 'mg',
+      tokens: ['milligrams', 'milligram', 'mg', '毫克'] },
+    { id: 'lb', kind: 'mass', toBase: () => 453.592, zh: '磅', en: 'lb', enPl: 'lb',
+      tokens: ['pounds', 'pound', 'lbs.', 'lbs', 'lb.', 'lb', '磅'] },
+    { id: 'oz', kind: 'mass', toBase: () => 28.3495, zh: '盎司', en: 'oz', enPl: 'oz',
+      tokens: ['ounces', 'ounce', 'oz.', 'oz', '盎司', '安士'] },
+    // Taiwan traditional weight (兩/台兩 = 37.5g, 斤/台斤 = 600g? Keep clean — skip ambiguous 兩/斤 unless explicit 台兩/台斤)
+    { id: 'tliang', kind: 'mass', toBase: () => 37.5, zh: '台兩', en: 'tael', enPl: 'taels',
+      tokens: ['台兩', '台两'] },
+    { id: 'tjin', kind: 'mass', toBase: () => 600, zh: '台斤', en: 'catty', enPl: 'catties',
+      tokens: ['台斤'] },
+    // Count / Culinary units (scale quantity, do not density-convert)
+    { id: 'pinch', kind: 'count', toBase: () => 1, zh: '撮', en: 'pinch', enPl: 'pinches',
+      tokens: ['pinches', 'pinch', '撮', '少許撮'] },
+    { id: 'dash', kind: 'count', toBase: () => 1, zh: '滴', en: 'dash', enPl: 'dashes',
+      tokens: ['dashes', 'dash', 'drops', 'drop', '滴'] },
+    { id: 'clove', kind: 'count', toBase: () => 1, zh: '瓣', en: 'clove', enPl: 'cloves',
+      tokens: ['cloves', 'clove', '瓣'] },
+    { id: 'egg', kind: 'count', toBase: () => 1, zh: '顆', en: 'egg', enPl: 'eggs',
+      tokens: ['顆', '颗', '個', '个', '枚', '隻', '只', '粒'] },
+    { id: 'piece', kind: 'count', toBase: () => 1, zh: '片', en: 'piece', enPl: 'pieces',
+      tokens: ['pieces', 'piece', 'slices', 'slice', '片', '塊', '块', '條', '条', '根', '支', '段', '包', '袋', '罐', '束', '把', '份'] },
+    { id: 'stick', kind: 'mass', toBase: () => 113.4, zh: '條奶油(113g)', en: 'stick', enPl: 'sticks',
+      tokens: ['sticks', 'stick'] },
+    { id: 'can', kind: 'count', toBase: () => 1, zh: '罐', en: 'can', enPl: 'cans',
+      tokens: ['cans', 'can'] }
+  ];
+
+  // Build unit token regex map (preserve case for 'T' vs 't'!)
+  const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
+  const UNIT_TOKENS = [];
+  for (const u of UNITS) {
+    for (const tok of u.tokens) UNIT_TOKENS.push({ tok, unit: u, isCjk: /[\u3040-\u9fff]/.test(tok) });
+  }
+  UNIT_TOKENS.sort((a, b) => b.tok.length - a.tok.length);
+
+  function matchUnitPrefix(str) {
+    const trimmed = str.replace(/^\s+/, '');
+    if (!trimmed) return null;
+    for (const { tok, unit, isCjk } of UNIT_TOKENS) {
+      if (isCjk) {
+        if (trimmed.startsWith(tok)) {
+          return { unit, token: tok, rest: trimmed.slice(tok.length) };
+        }
+      } else {
+        // Case-sensitive ONLY for single-letter T (tbsp) vs t (tsp)
+        const exactSingle = tok === 'T' || tok === 't';
+        const candidate = trimmed.slice(0, tok.length);
+        const eq = exactSingle ? candidate === tok : candidate.toLowerCase() === tok.toLowerCase();
+        if (eq) {
+          const after = trimmed.slice(tok.length);
+          // Require boundary after Latin unit (space, punctuation, CJK, or end)
+          if (after === '' || /^[\s,.;:)\/\-–—(\u3000-\u9fff]/.test(after)) {
+            return { unit, token: candidate, rest: after };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  const UNICODE_FRACS = {
+    '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4',
+    '⅕': '1/5', '⅖': '2/5', '⅗': '3/5', '⅘': '4/5', '⅙': '1/6',
+    '⅚': '5/6', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8'
+  };
+
+  function replaceUnicodeFracs(s) {
+    return s.replace(/(\d)\s*([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (_, n, f) => n + ' ' + UNICODE_FRACS[f])
+      .replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, f => UNICODE_FRACS[f]);
+  }
+
+  function parseNumberExpr(str) {
+    if (!str) return NaN;
+    let s = replaceUnicodeFracs(String(str).trim())
+      .replace(/[又]/g, ' ')
+      .replace(/半/g, '1/2')
+      .replace(/兩|两/g, '2')
+      .replace(/一/g, '1')
+      .trim();
+    if (!s) return NaN;
+    // Mixed fraction: "1 1/2" or "1-1/2"
+    let m = /^(\d+)\s*[-\s]\s*(\d+)\s*\/\s*(\d+)$/.exec(s);
+    if (m) {
+      const den = Number(m[3]);
+      return den ? Number(m[1]) + Number(m[2]) / den : NaN;
+    }
+    // Fraction: "3/4"
+    m = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(s);
+    if (m) {
+      const den = Number(m[2]);
+      return den ? Number(m[1]) / den : NaN;
+    }
+    // Plain number
+    if (/^\d+(?:\.\d+)?$/.test(s)) return Number(s);
+    return NaN;
+  }
+
+  const KITCHEN_FRACS = [
+    [0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'],
+    [1 / 2, '½'], [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'], [1, '']
+  ];
+
+  function formatNumber(n, useFractions = true, allowEighths = false) {
+    if (!Number.isFinite(n)) return '';
+    if (n === 0) return '0';
+    if (!useFractions) {
+      if (n >= 100) return String(Math.round(n));
+      if (n >= 10) return trimZero(n.toFixed(1));
+      return trimZero(n.toFixed(2));
+    }
+    const whole = Math.floor(n + 1e-9);
+    const rem = n - whole;
+    if (rem < 0.04) return whole === 0 ? formatDecimal(n) : String(whole);
+    const pool = allowEighths ? KITCHEN_FRACS : KITCHEN_FRACS.filter(([v]) => v !== 1 / 8 && v !== 3 / 8 && v !== 5 / 8 && v !== 7 / 8);
+    let best = pool[0], bestDiff = Infinity;
+    for (const entry of pool) {
+      const d = Math.abs(rem - entry[0]);
+      if (d < bestDiff) { bestDiff = d; best = entry; }
+    }
+    if (bestDiff <= 0.055) {
+      if (best[0] === 1) return String(whole + 1);
+      if (best[0] === 0) return whole === 0 ? formatDecimal(n) : String(whole);
+      return whole > 0 ? `${whole} ${best[1]}` : best[1];
+    }
+    return formatDecimal(n);
+  }
+
+  function formatDecimal(n) {
+    if (n >= 100) return String(Math.round(n));
+    if (n >= 10) return trimZero(n.toFixed(1));
+    if (n >= 1) return trimZero(n.toFixed(2));
+    return trimZero(n.toFixed(2));
+  }
+
+  function trimZero(s) {
+    return s.replace(/\.0+$|(\.\d*[1-9])0+$/, '$1');
+  }
+
+  function formatMetricMass(g) {
+    if (g >= 1000) return { val: trimZero((g / 1000).toFixed(2)), unitId: 'kg', num: g / 1000 };
+    if (g >= 10) return { val: String(Math.round(g)), unitId: 'g', num: Math.round(g) };
+    if (g >= 1) return { val: trimZero(g.toFixed(1)), unitId: 'g', num: g };
+    return { val: trimZero(g.toFixed(2)), unitId: 'g', num: g };
+  }
+
+  function formatMetricVol(ml) {
+    if (ml >= 1000) return { val: trimZero((ml / 1000).toFixed(2)), unitId: 'l', num: ml / 1000 };
+    if (ml >= 10) return { val: String(Math.round(ml)), unitId: 'ml', num: Math.round(ml) };
+    if (ml >= 1) return { val: trimZero(ml.toFixed(1)), unitId: 'ml', num: ml };
+    return { val: trimZero(ml.toFixed(2)), unitId: 'ml', num: ml };
+  }
+
+  function formatUsVol(ml, cupMl, useFractions) {
+    if (ml >= cupMl * 0.24) {
+      return { val: formatNumber(ml / cupMl, useFractions, false), unitId: 'cup', num: ml / cupMl };
+    }
+    if (ml >= 14) {
+      return { val: formatNumber(ml / 15, useFractions, false), unitId: 'tbsp', num: ml / 15 };
+    }
+    return { val: formatNumber(ml / 5, useFractions, true), unitId: 'tsp', num: ml / 5 };
+  }
+
+  function formatUnitLabel(unitId, num, lang) {
+    const u = UNIT_BY_ID[unitId];
+    if (!u) return unitId;
+    if (lang === 'zh-TW' || lang === 'zh-CN') {
+      if (unitId === 'stick') return lang === 'zh-CN' ? '条黄油(113g)' : '條奶油(113g)';
+      if (unitId === 'tliang') return lang === 'zh-CN' ? '台两' : '台兩';
+      if (unitId === 'egg') return lang === 'zh-CN' ? '颗' : '顆';
+      return u.zh;
+    }
+    return Math.abs(num - 1) < 0.01 || num <= 1 ? u.en : u.enPl;
+  }
+
+  // Convert a quantity from unitId to target outputMode ('original' | 'metric' | 'us').
+  function convertValue(value, unit, density, mode, cupMl, useFractions, lang, rawUnitToken = '') {
+    if (!unit) return { text: formatNumber(value, useFractions, true), unitText: '', approx: false };
+    if (mode === 'original' || unit.kind === 'count') {
+      const unitId = unit.id;
+      const isMetricUnit = unitId === 'g' || unitId === 'kg' || unitId === 'mg' || unitId === 'ml' || unitId === 'l';
+      const valText = isMetricUnit ? formatDecimal(value) : formatNumber(value, useFractions, unitId === 'tsp');
+      const keepRawCount = unit.kind === 'count' && rawUnitToken && /[\u3040-\u9fff]/.test(rawUnitToken);
+      return { text: valText, unitText: keepRawCount ? rawUnitToken : formatUnitLabel(unitId, value, lang), approx: false };
+    }
+
+    if (mode === 'metric') {
+      if (unit.kind === 'mass') {
+        const grams = value * unit.toBase(cupMl);
+        const f = formatMetricMass(grams);
+        return { text: f.val, unitText: formatUnitLabel(f.unitId, f.num, lang), approx: unit.id !== 'g' && unit.id !== 'kg' && unit.id !== 'mg' };
+      }
+      if (unit.kind === 'vol') {
+        const ml = value * unit.toBase(cupMl);
+        if (density) {
+          const grams = ml * density.gPerMl;
+          const f = formatMetricMass(grams);
+          return { text: f.val, unitText: formatUnitLabel(f.unitId, f.num, lang), approx: true, convertedByDensity: true };
+        }
+        const f = formatMetricVol(ml);
+        return { text: f.val, unitText: formatUnitLabel(f.unitId, f.num, lang), approx: unit.id !== 'ml' && unit.id !== 'l' };
+      }
+    }
+
+    if (mode === 'us') {
+      if (unit.kind === 'vol') {
+        const ml = value * unit.toBase(cupMl);
+        const f = formatUsVol(ml, cupMl, useFractions);
+        return { text: f.val, unitText: formatUnitLabel(f.unitId, f.num, lang), approx: unit.id === 'ml' || unit.id === 'l' };
+      }
+      if (unit.kind === 'mass') {
+        const grams = value * unit.toBase(cupMl);
+        if (density) {
+          const ml = grams / density.gPerMl;
+          const f = formatUsVol(ml, cupMl, useFractions);
+          return { text: f.val, unitText: formatUnitLabel(f.unitId, f.num, lang), approx: true, convertedByDensity: true };
+        }
+        // Fallback to oz / lb when no density match
+        if (grams >= 450) {
+          const lbs = grams / 453.592;
+          return { text: formatNumber(lbs, useFractions, false), unitText: formatUnitLabel('lb', lbs, lang), approx: true };
+        }
+        const oz = grams / 28.3495;
+        return { text: formatDecimal(oz), unitText: formatUnitLabel('oz', oz, lang), approx: true };
+      }
+    }
+    return { text: formatNumber(value, useFractions, true), unitText: formatUnitLabel(unit.id, value, lang), approx: false };
+  }
+
+  // Oven temperature converter (never scales temperatures by multiplier!).
+  function convertTemperaturesInLine(line, mode) {
+    if (mode === 'original') return line;
+    if (mode === 'metric') {
+      return line.replace(/(\d{2,3})\s*°?\s*(?:F|℉|degrees?\s*F(?:ahrenheit)?)\b/gi, (m, num) => {
+        const f = Number(num);
+        if (f < 100 || f > 600) return m;
+        const c = Math.round(((f - 32) * 5) / 9 / 5) * 5;
+        return `≈ ${c}°C`;
+      });
+    }
+    if (mode === 'us') {
+      return line.replace(/(\d{2,3})\s*°?\s*(?:C|℃|degrees?\s*C(?:elsius)?)\b/gi, (m, num) => {
+        const c = Number(num);
+        if (c < 40 || c > 320) return m;
+        const f = Math.round((c * 9 / 5 + 32) / 5) * 5;
+        return `≈ ${f}°F`;
+      });
+    }
+    return line;
+  }
+
+  // Leading quantity regex (supports unicode fractions, mixed fractions, ranges, Chinese half/numerals).
+  const QTY_ATOM = '(?:\\d+\\s*[\\-\\s]\\s*\\d+\\s*\\/\\s*\\d+|\\d+\\s*\\/\\s*\\d+|\\d+(?:\\.\\d+)?|半|兩|两|一)';
+  const LEADING_QTY_RE = new RegExp(
+    `^(${QTY_ATOM})(?:\\s*([-–—~～]|to|至|到)\\s*(${QTY_ATOM}))?`,
+    'i'
+  );
+
+  // Detect pan dimension / temp lines so we never accidentally multiply "350°F" or "9-inch pan".
+  const NON_SCALABLE_UNIT_RE = /^\s*(?:°|℉|℃|degrees?|度|inch(?:es)?|in\.|cm|mm|吋|公分|公釐|min(?:utes?)?|mins|hr(?:s)?|hours?|sec(?:onds?)?|分鐘|分钟|小時|小时|秒)\b/i;
+
+  function parseLine(rawLine) {
+    const original = rawLine;
+    const trimmed = rawLine.trim();
+    if (!trimmed) return { type: 'blank', raw: original };
+
+    // Section headings (#, ##, trailing colon)
+    if (/^#{1,3}\s+/.test(trimmed) || (/^[^0-9]+[:：]$/.test(trimmed) && trimmed.length <= 40)) {
+      return { type: 'heading', raw: original, text: trimmed.replace(/^#{1,3}\s+/, '') };
+    }
+
+    // Strip optional bullet prefix
+    const bulletMatch = /^([-*•·▪]|\d+[.)、])\s*/.exec(trimmed);
+    const body = bulletMatch && !/^\d+[.)]\s*\d/.test(trimmed) && !(bulletMatch[1].match(/^\d/) && trimmed.length > bulletMatch[0].length && !/^\d+[.)]\s/.test(trimmed))
+      ? trimmed.slice(bulletMatch[0].length)
+      : trimmed;
+
+    // Be careful: "2. 1 cup flour" vs "1.5 cups flour" -> only strip numbered list when dot/paren followed by space!
+    const cleanBody = /^([-*•·▪])\s+/.test(trimmed)
+      ? trimmed.replace(/^([-*•·▪])\s+/, '')
+      : /^\d+[.)、]\s+(?=[A-Za-z\u3040-\u9fff0-9½⅓⅔¼¾⅛⅜⅝⅞])/.test(trimmed) && !/^\d+\s+\d+\/\d+/.test(trimmed)
+        ? trimmed.replace(/^\d+[.)、]\s+/, '')
+        : trimmed;
+
+    // Normalize leading unicode fractions before matching
+    const normalized = replaceUnicodeFracs(cleanBody).replace(/又/g, ' ');
+
+    // Case A: Quantity at the start ("1 1/2 cups all-purpose flour", "200g butter", "半杯糖")
+    const qMatch = LEADING_QTY_RE.exec(normalized);
+    if (qMatch) {
+      const q1 = parseNumberExpr(qMatch[1]);
+      const rangeSep = qMatch[2] || '';
+      const q2 = qMatch[3] ? parseNumberExpr(qMatch[3]) : null;
+      const afterQty = normalized.slice(qMatch[0].length);
+      if (Number.isFinite(q1) && !NON_SCALABLE_UNIT_RE.test(afterQty)) {
+        // Also avoid turning "9x13" pan dimensions into scaled numbers
+        if (!/^\s*[xX×]\s*\d/.test(afterQty)) {
+          const uMatch = matchUnitPrefix(afterQty);
+          const restText = (uMatch ? uMatch.rest : afterQty).replace(/^\s*(?:of\s+)?/i, '').trim();
+          const density = matchDensity(restText);
+          return {
+            type: 'ingredient',
+            raw: original,
+            q1,
+            q2: Number.isFinite(q2) ? q2 : null,
+            rangeSep: rangeSep ? '–' : '',
+            unit: uMatch ? uMatch.unit : null,
+            rawUnitToken: uMatch ? uMatch.token : '',
+            name: restText || (uMatch ? uMatch.token : ''),
+            density
+          };
+        }
+      }
+    }
+
+    // Case B: Chinese ingredient-first format ("低筋麵粉 200 克", "細砂糖 1又1/2 大匙", "雞蛋 2 顆")
+    const cjkEndRe = new RegExp(`^([^\\d½⅓⅔¼¾⅛⅜⅝⅞]+?)\\s+(${QTY_ATOM})(?:\\s*([-–—~～]|至|到)\\s*(${QTY_ATOM}))?\\s*([^\\n]*)$`);
+    const cMatch = cjkEndRe.exec(normalized);
+    if (cMatch) {
+      const namePart = cMatch[1].trim().replace(/[:：]$/, '');
+      const q1 = parseNumberExpr(cMatch[2]);
+      const rangeSep = cMatch[3] || '';
+      const q2 = cMatch[4] ? parseNumberExpr(cMatch[4]) : null;
+      const tail = cMatch[5] || '';
+      if (Number.isFinite(q1) && !NON_SCALABLE_UNIT_RE.test(tail) && !/^(?:烤箱|烤溫|預熱|oven|bake|preheat)/i.test(namePart)) {
+        const uMatch = matchUnitPrefix(tail);
+        const note = (uMatch ? uMatch.rest : tail).trim();
+        const fullName = note ? `${namePart} ${note}` : namePart;
+        return {
+          type: 'ingredient',
+          raw: original,
+          q1,
+          q2: Number.isFinite(q2) ? q2 : null,
+          rangeSep: rangeSep ? '–' : '',
+          unit: uMatch ? uMatch.unit : null,
+          rawUnitToken: uMatch ? uMatch.token : '',
+          name: fullName,
+          nameFirst: true,
+          density: matchDensity(fullName)
+        };
+      }
+    }
+
+    return { type: 'note', raw: original, text: cleanBody };
+  }
+
+  function scaleParsedLine(parsed, scale, mode, cupMl, useFractions, lang) {
+    if (parsed.type === 'blank' || parsed.type === 'heading') return parsed;
+    if (parsed.type === 'note') {
+      return { ...parsed, displayText: convertTemperaturesInLine(parsed.text, mode) };
+    }
+    const s1 = parsed.q1 * scale;
+    const s2 = parsed.q2 !== null ? parsed.q2 * scale : null;
+    const density = parsed.density;
+    const c1 = convertValue(s1, parsed.unit, density, mode, cupMl, useFractions, lang, parsed.rawUnitToken);
+    let qtyText = c1.text;
+    let approx = c1.approx;
+    let convertedByDensity = Boolean(c1.convertedByDensity);
+    let unitText = c1.unitText;
+    if (s2 !== null) {
+      const c2 = convertValue(s2, parsed.unit, density, mode, cupMl, useFractions, lang, parsed.rawUnitToken);
+      qtyText = `${c1.text}–${c2.text}`;
+      unitText = c2.unitText;
+      approx = approx || c2.approx;
+      convertedByDensity = convertedByDensity || Boolean(c2.convertedByDensity);
+    }
+    return {
+      ...parsed,
+      scaledQ1: s1,
+      scaledQ2: s2,
+      qtyText,
+      unitText,
+      approx,
+      convertedByDensity,
+      displayLine: parsed.nameFirst
+        ? `${parsed.name} ${approx ? '≈ ' : ''}${qtyText}${unitText ? ' ' + unitText : ''}`
+        : `${approx ? '≈ ' : ''}${qtyText}${unitText ? ' ' + unitText : ''} ${parsed.name}`.trim()
+    };
+  }
+
+  function scaleRecipe(text, opts = {}) {
+    const scale = Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
+    const mode = opts.mode || 'original';
+    const cupMl = opts.cupMl || 240;
+    const useFractions = opts.useFractions !== false;
+    const lang = opts.lang || 'en';
+    const lines = String(text || '').replaceAll('\r\n', '\n').split('\n');
+    return lines.map(line => scaleParsedLine(parseLine(line), scale, mode, cupMl, useFractions, lang));
+  }
+
+  // Convert single value in Quick Converter drawer
+  function quickConvert(amount, fromUnitId, toUnitId, densityId, cupMl = 240) {
+    const fromU = UNIT_BY_ID[fromUnitId];
+    const toU = UNIT_BY_ID[toUnitId];
+    if (!fromU || !toU || !Number.isFinite(amount) || amount < 0) return { ok: false, reason: 'invalid' };
+    if (fromU.kind === toU.kind) {
+      const val = (amount * fromU.toBase(cupMl)) / toU.toBase(cupMl);
+      return { ok: true, value: val, approx: false };
+    }
+    const density = DENSITIES.find(d => d.id === densityId);
+    if (!density) return { ok: false, reason: 'density' };
+    if (fromU.kind === 'vol' && toU.kind === 'mass') {
+      const ml = amount * fromU.toBase(cupMl);
+      const grams = ml * density.gPerMl;
+      return { ok: true, value: grams / toU.toBase(cupMl), approx: true };
+    }
+    if (fromU.kind === 'mass' && toU.kind === 'vol') {
+      const grams = amount * fromU.toBase(cupMl);
+      const ml = grams / density.gPerMl;
+      return { ok: true, value: ml / toU.toBase(cupMl), approx: true };
+    }
+    return { ok: false, reason: 'incompatible' };
+  }
+
+  // Built-in sample recipes so the app is immediately interactive on first load.
+  const PRESETS = [
+    {
+      id: 'pancakes',
+      servings: 4,
+      title: {
+        en: 'Buttermilk Pancakes',
+        'zh-TW': '蓬鬆鬆餅',
+        'zh-CN': '松软松饼',
+        ja: 'パンケーキ'
+      },
+      text: {
+        en: [
+          '# Batter',
+          '1 1/2 cups all-purpose flour',
+          '3 1/2 tsp baking powder',
+          '1 tbsp granulated sugar',
+          '1/2 tsp salt',
+          '1 1/4 cups milk',
+          '1 egg',
+          '3 tbsp melted butter',
+          '1 tbsp honey (for serving)',
+          'Cook on griddle at 350°F until golden'
+        ].join('\n'),
+        'zh-TW': [
+          '# 麵糊',
+          '1 1/2 杯 低筋麵粉',
+          '3 1/2 小匙 泡打粉',
+          '1 大匙 細砂糖',
+          '1/2 小匙 鹽',
+          '1 1/4 杯 牛奶',
+          '1 顆 雞蛋',
+          '3 大匙 無鹽奶油（融化）',
+          '1 大匙 蜂蜜（淋醬用）',
+          '平底鍋小火 175°C 煎至兩面金黃'
+        ].join('\n'),
+        'zh-CN': [
+          '# 面糊',
+          '1 1/2 杯 低筋面粉',
+          '3 1/2 小匙 泡打粉',
+          '1 大匙 细砂糖',
+          '1/2 小匙 盐',
+          '1 1/4 杯 牛奶',
+          '1 颗 鸡蛋',
+          '3 大匙 无盐奶油（融化）',
+          '1 大匙 蜂蜜（淋酱用）',
+          '平底锅小火 175°C 煎至两面金黄'
+        ].join('\n')
+      }
+    },
+    {
+      id: 'cookies',
+      servings: 12,
+      title: {
+        en: 'Chocolate Chip Cookies',
+        'zh-TW': '巧克力豆餅乾',
+        'zh-CN': '巧克力豆饼干',
+        ja: 'チョコチップクッキー'
+      },
+      text: {
+        en: [
+          '# Dough',
+          '2 1/4 cups all-purpose flour',
+          '1 tsp baking soda',
+          '1/2 tsp kosher salt',
+          '1 cup unsalted butter',
+          '3/4 cup granulated sugar',
+          '3/4 cup brown sugar',
+          '2 eggs',
+          '2 tsp vanilla extract',
+          '2 cups chocolate chips',
+          'Bake at 375°F for 10 min'
+        ].join('\n'),
+        'zh-TW': [
+          '# 餅乾麵團',
+          '2 1/4 杯 中筋麵粉',
+          '1 小匙 小蘇打粉',
+          '1/2 小匙 海鹽',
+          '1 杯 無鹽奶油',
+          '3/4 杯 細砂糖',
+          '3/4 杯 黑糖',
+          '2 顆 雞蛋',
+          '2 小匙 香草精',
+          '2 杯 巧克力豆',
+          '烤箱預熱 190°C 烤 10 分鐘'
+        ].join('\n'),
+        'zh-CN': [
+          '# 饼干面团',
+          '2 1/4 杯 中筋面粉',
+          '1 小匙 小苏打粉',
+          '1/2 小匙 海盐',
+          '1 杯 无盐奶油',
+          '3/4 杯 细砂糖',
+          '3/4 杯 红糖',
+          '2 颗 鸡蛋',
+          '2 小匙 香草精',
+          '2 杯 巧克力豆',
+          '烤箱预热 190°C 烤 10 分钟'
+        ].join('\n')
+      }
+    },
+    {
+      id: 'noodles',
+      servings: 2,
+      title: {
+        en: 'Garlic Soy Noodles',
+        'zh-TW': '蒜香拌麵醬汁',
+        'zh-CN': '蒜香拌面酱汁',
+        ja: 'ガーリック醤油まぜそば'
+      },
+      text: {
+        en: [
+          '# Sauce',
+          '3 tbsp soy sauce',
+          '1 tbsp sesame oil',
+          '1 tbsp rice vinegar',
+          '1 1/2 tsp brown sugar',
+          '1/2 tsp oyster sauce',
+          '3 cloves garlic, minced',
+          '1/4 tsp black pepper',
+          '1 tbsp white sesame seeds',
+          'Salt to taste'
+        ].join('\n'),
+        'zh-TW': [
+          '# 醬汁',
+          '3 大匙 醬油',
+          '1 大匙 香油',
+          '1 大匙 米醋',
+          '1 1/2 小匙 黑糖',
+          '1/2 小匙 蠔油',
+          '3 瓣 大蒜（切末）',
+          '1/4 小匙 黑胡椒',
+          '1 大匙 白芝麻',
+          '蔥花 適量'
+        ].join('\n'),
+        'zh-CN': [
+          '# 酱汁',
+          '3 大匙 酱油',
+          '1 大匙 香油',
+          '1 大匙 米醋',
+          '1 1/2 小匙 红糖',
+          '1/2 小匙 蚝油',
+          '3 瓣 大蒜（切末）',
+          '1/4 小匙 黑胡椒',
+          '1 大匙 白芝麻',
+          '葱花 适量'
+        ].join('\n')
+      }
+    }
+  ];
+
+  return {
+    CUP_STANDARDS,
+    DENSITIES,
+    UNITS,
+    UNIT_BY_ID,
+    PRESETS,
+    matchDensity,
+    parseNumberExpr,
+    parseLine,
+    scaleRecipe,
+    quickConvert,
+    formatNumber,
+    formatDecimal,
+    formatUnitLabel
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = RecipeEngine;
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const STORAGE_LANG = 'recipe-scaler.language';
+const STORAGE_STATE = 'recipe-scaler.state';
+const STORAGE_SAVED = 'recipe-scaler.saved';
+const SCHEMA_VERSION = 1;
+
+const languageSelect = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const toastUndo = el('toastUndo');
+
+let toastTimer = 0;
+let undoCallback = null;
+let currentLang = 'en';
+let langChoice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { langChoice ||= matchLanguage(localStorage.getItem('archive:recipe-scaler:v002:' + STORAGE_LANG)); } catch {}
+
+// App state with schemaVersion & safe corruption recovery
+function defaultState(lang) {
+  const preset = RecipeEngine.PRESETS[0];
+  const presetText = preset.text[lang] || preset.text.en;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    text: presetText,
+    scale: 1,
+    servingsFrom: preset.servings,
+    servingsTo: preset.servings,
+    mode: 'original',
+    cupStd: 'us',
+    useFractions: true,
+    presetId: preset.id,
+    isCustomText: false,
+    checked: []
+  };
+}
+
+function loadState(lang) {
+  const fallback = defaultState(lang);
+  try {
+    const raw = localStorage.getItem('archive:recipe-scaler:v002:' + STORAGE_STATE);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.schemaVersion !== SCHEMA_VERSION) return fallback;
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      text: typeof parsed.text === 'string' ? parsed.text : fallback.text,
+      scale: Number.isFinite(parsed.scale) && parsed.scale > 0 && parsed.scale <= 100 ? parsed.scale : 1,
+      servingsFrom: Number.isFinite(parsed.servingsFrom) && parsed.servingsFrom > 0 ? parsed.servingsFrom : 4,
+      servingsTo: Number.isFinite(parsed.servingsTo) && parsed.servingsTo > 0 ? parsed.servingsTo : 4,
+      mode: ['original', 'metric', 'us'].includes(parsed.mode) ? parsed.mode : 'original',
+      cupStd: Object.hasOwn(RecipeEngine.CUP_STANDARDS, parsed.cupStd) ? parsed.cupStd : 'us',
+      useFractions: parsed.useFractions !== false,
+      presetId: typeof parsed.presetId === 'string' ? parsed.presetId : '',
+      isCustomText: Boolean(parsed.isCustomText),
+      checked: Array.isArray(parsed.checked) ? parsed.checked.filter(x => Number.isInteger(x)) : []
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:recipe-scaler:v002:' + STORAGE_STATE, JSON.stringify(state));
+  } catch {}
+}
+
+function loadSavedRecipes() {
+  try {
+    const raw = localStorage.getItem('archive:recipe-scaler:v002:' + STORAGE_SAVED);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(item =>
+      item && typeof item === 'object' &&
+      typeof item.id === 'string' &&
+      typeof item.title === 'string' &&
+      typeof item.text === 'string'
+    ).slice(0, 30);
+  } catch {
+    return [];
+  }
+}
+
+function saveSavedRecipes() {
+  try {
+    localStorage.setItem('archive:recipe-scaler:v002:' + STORAGE_SAVED, JSON.stringify(savedRecipes));
+  } catch {}
+}
+
+// Used by site.js update guard
+function hasCustomRecipe() {
+  return Boolean(state && state.isCustomText && state.text.trim());
+}
+
+// Top-layer Toast with optional Undo (R098 + R099)
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove('show', 'with-action');
+  toastUndo.hidden = true;
+  undoCallback = null;
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(msg, opts = {}) {
+  if (!toast) return;
+  clearTimeout(toastTimer);
+  const t = messages[currentLang] || messages.en;
+  toastText.textContent = String(msg ?? '');
+  if (typeof opts.onUndo === 'function') {
+    undoCallback = opts.onUndo;
+    toastUndo.textContent = t.undo;
+    toastUndo.hidden = false;
+    toast.classList.add('with-action');
+  } else {
+    undoCallback = null;
+    toastUndo.hidden = true;
+    toast.classList.remove('with-action');
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, opts.durationMs || (opts.onUndo ? 4000 : 1800));
+}
+
+toastUndo.onclick = () => {
+  const fn = undoCallback;
+  hideToast();
+  if (fn) fn();
+};
+
+// Safe rich inline text renderer: only supports **bold** without innerHTML.
+function setBoldText(node, text) {
+  node.replaceChildren();
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  for (const part of parts) {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      const strong = document.createElement('strong');
+      strong.textContent = part.slice(2, -2);
+      node.append(strong);
+    } else if (part) {
+      node.append(document.createTextNode(part));
+    }
+  }
+}
+
+function renderVersionHeader() {
+  const node = el('version');
+  if (!node) return;
+  node.replaceChildren();
+  const verSpan = document.createElement('span');
+  verSpan.textContent = RELEASE + ' · Beta';
+  const authorSpan = document.createElement('span');
+  authorSpan.className = 'author-tag';
+  authorSpan.textContent = 'by TaiOne';
+  node.append(verSpan, document.createTextNode(' '), authorSpan);
+}
+
+// Language selector setup
+languageSelect.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  languageSelect.add(new Option(text.name, code));
+}
+
+// Cup standard selector
+const cupSelect = el('cupStandard');
+function populateCupOptions(lang) {
+  const isZh = lang === 'zh-TW' || lang === 'zh-CN';
+  const prev = cupSelect.value;
+  cupSelect.replaceChildren();
+  for (const std of Object.values(RecipeEngine.CUP_STANDARDS)) {
+    cupSelect.add(new Option(isZh ? std.labelZh : std.labelEn, std.id));
+  }
+  cupSelect.value = state.cupStd || prev || 'us';
+}
+
+// Preset recipe selector
+const presetSelect = el('presetSelect');
+function populatePresetOptions(lang) {
+  presetSelect.replaceChildren();
+  const customOpt = new Option(lang === 'zh-TW' || lang === 'zh-CN' ? '範例食譜…' : 'Sample…', '');
+  presetSelect.add(customOpt);
+  for (const p of RecipeEngine.PRESETS) {
+    const label = p.title[lang] || p.title.en;
+    presetSelect.add(new Option(label, p.id));
+  }
+  presetSelect.value = state.isCustomText ? '' : (state.presetId || '');
+}
+
+// Quick converter selects
+const QUICK_UNITS = ['cup', 'tbsp', 'tsp', 'floz', 'ml', 'l', 'g', 'kg', 'oz', 'lb'];
+function populateQuickSelects(lang) {
+  const qFrom = el('quickFrom');
+  const qTo = el('quickTo');
+  const qDen = el('quickDensity');
+  const prevFrom = qFrom.value || 'cup';
+  const prevTo = qTo.value || 'g';
+  const prevDen = qDen.value || 'all-purpose-flour';
+  const t = messages[lang] || messages.en;
+  const isZh = lang === 'zh-TW' || lang === 'zh-CN';
+
+  qFrom.replaceChildren();
+  qTo.replaceChildren();
+  for (const uid of QUICK_UNITS) {
+    const label = RecipeEngine.formatUnitLabel(uid, 2, lang);
+    qFrom.add(new Option(label, uid));
+    qTo.add(new Option(label, uid));
+  }
+  qFrom.value = QUICK_UNITS.includes(prevFrom) ? prevFrom : 'cup';
+  qTo.value = QUICK_UNITS.includes(prevTo) ? prevTo : 'g';
+
+  qDen.replaceChildren();
+  qDen.add(new Option(t.quickNone, ''));
+  for (const d of RecipeEngine.DENSITIES) {
+    qDen.add(new Option(isZh ? d.zh : d.en, d.id));
+  }
+  qDen.value = prevDen;
+}
+
+const initialCode = langChoice || detectLanguage(navigator.languages, navigator.language);
+currentLang = initialCode;
+let state = loadState(initialCode);
+let savedRecipes = loadSavedRecipes();
+
+function formatScaleLabel(n) {
+  if (!Number.isFinite(n)) return '1×';
+  return (Math.round(n * 100) / 100).toString().replace(/\.0+$/, '') + '×';
+}
+
+function getScaledResult() {
+  const cupMl = (RecipeEngine.CUP_STANDARDS[state.cupStd] || RecipeEngine.CUP_STANDARDS.us).ml;
+  return RecipeEngine.scaleRecipe(state.text, {
+    scale: state.scale,
+    mode: state.mode,
+    cupMl,
+    useFractions: state.useFractions,
+    lang: currentLang
+  });
+}
+
+function buildPlainScaledText() {
+  const rows = getScaledResult();
+  const lines = [];
+  for (const row of rows) {
+    if (row.type === 'blank') lines.push('');
+    else if (row.type === 'heading') lines.push(row.text);
+    else if (row.type === 'note') lines.push(row.displayText);
+    else lines.push(row.displayLine);
+  }
+  return lines.join('\n').trim();
+}
+
+function renderOutput() {
+  const list = el('outputList');
+  const t = messages[currentLang] || messages.en;
+  const rows = getScaledResult();
+  list.replaceChildren();
+
+  let hasAny = false;
+  let hasApprox = false;
+  let ingredientCount = 0;
+
+  rows.forEach((row, idx) => {
+    if (row.type === 'blank') return;
+    hasAny = true;
+    if (row.type === 'heading') {
+      const li = document.createElement('li');
+      li.className = 'out-heading';
+      li.textContent = row.text;
+      list.append(li);
+      return;
+    }
+    if (row.type === 'note') {
+      const li = document.createElement('li');
+      li.className = 'out-note';
+      li.textContent = row.displayText;
+      list.append(li);
+      return;
+    }
+    ingredientCount++;
+    if (row.approx) hasApprox = true;
+
+    const li = document.createElement('li');
+    const isChecked = state.checked.includes(idx);
+    li.className = 'out-item' + (isChecked ? ' checked' : '');
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = isChecked;
+    cb.setAttribute('aria-label', row.displayLine);
+    cb.onchange = () => {
+      if (cb.checked) {
+        if (!state.checked.includes(idx)) state.checked.push(idx);
+      } else {
+        state.checked = state.checked.filter(i => i !== idx);
+      }
+      li.classList.toggle('checked', cb.checked);
+      el('uncheckAll').hidden = state.checked.length === 0;
+      saveState();
+    };
+
+    const body = document.createElement('span');
+    body.className = 'out-body';
+    const qty = document.createElement('span');
+    qty.className = 'out-qty' + (row.approx ? ' approx' : '');
+    qty.dir = 'ltr';
+    qty.textContent = (row.approx ? '≈ ' : '') + row.qtyText + (row.unitText ? ' ' + row.unitText : '');
+    const name = document.createElement('span');
+    name.className = 'out-name';
+    name.textContent = row.name;
+
+    if (row.nameFirst) body.append(name, qty);
+    else body.append(qty, name);
+
+    li.append(cb, body);
+    // Allow tapping row text safely (ignore text selection drag!)
+    li.onclick = e => {
+      if (e.target === cb) return;
+      const sel = window.getSelection ? String(window.getSelection()) : '';
+      if (sel.length > 0) return;
+      cb.checked = !cb.checked;
+      cb.onchange();
+    };
+    list.append(li);
+  });
+
+  if (!hasAny) {
+    const empty = document.createElement('li');
+    empty.className = 'out-empty';
+    empty.textContent = t.noLines;
+    list.append(empty);
+  }
+
+  el('scaleSummary').textContent = formatScaleLabel(state.scale);
+  el('densityLegend').hidden = !hasApprox;
+  el('uncheckAll').hidden = state.checked.length === 0;
+  el('tabScaled').textContent = `${t.tabScaled} (${ingredientCount})`;
+}
+
+function syncControlsFromState() {
+  el('recipeInput').value = state.text;
+  el('scaleInput').value = String(Math.round(state.scale * 100) / 100);
+  el('servingsFrom').value = String(state.servingsFrom);
+  el('servingsTo').value = String(state.servingsTo);
+  el('fractionToggle').checked = state.useFractions;
+  cupSelect.value = state.cupStd;
+  presetSelect.value = state.isCustomText ? '' : (state.presetId || '');
+
+  for (const btn of document.querySelectorAll('.chip[data-scale]')) {
+    const val = Number(btn.dataset.scale);
+    btn.classList.toggle('active', Math.abs(val - state.scale) < 0.005);
+  }
+  for (const btn of document.querySelectorAll('.seg-btn[data-mode]')) {
+    btn.classList.toggle('active', btn.dataset.mode === state.mode);
+  }
+}
+
+function updateQuickConverter() {
+  const t = messages[currentLang] || messages.en;
+  const rawAmt = el('quickAmount').value.trim();
+  const amt = RecipeEngine.parseNumberExpr(rawAmt);
+  const fromU = el('quickFrom').value;
+  const toU = el('quickTo').value;
+  const denId = el('quickDensity').value;
+  const cupMl = (RecipeEngine.CUP_STANDARDS[state.cupStd] || RecipeEngine.CUP_STANDARDS.us).ml;
+  const out = el('quickResult');
+  if (!Number.isFinite(amt) || amt < 0) {
+    out.textContent = '—';
+    return;
+  }
+  const res = RecipeEngine.quickConvert(amt, fromU, toU, denId, cupMl);
+  if (!res.ok) {
+    out.textContent = res.reason === 'density' ? t.quickNeedDensity : '—';
+    return;
+  }
+  const isMetric = toU === 'g' || toU === 'kg' || toU === 'ml' || toU === 'l';
+  const numStr = isMetric ? RecipeEngine.formatDecimal(res.value) : RecipeEngine.formatNumber(res.value, state.useFractions, toU === 'tsp');
+  const unitLabel = RecipeEngine.formatUnitLabel(toU, res.value, currentLang);
+  out.textContent = `${res.approx ? '≈ ' : ''}${numStr} ${unitLabel}`;
+}
+
+function renderSavedRecipes() {
+  const t = messages[currentLang] || messages.en;
+  const list = el('savedList');
+  const empty = el('savedEmpty');
+  list.replaceChildren();
+  empty.hidden = savedRecipes.length > 0;
+
+  for (const item of savedRecipes) {
+    const li = document.createElement('li');
+    const title = document.createElement('span');
+    title.className = 'saved-title';
+    title.textContent = item.title;
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn-subtle';
+    loadBtn.textContent = t.loadLabel;
+    loadBtn.onclick = () => {
+      state.text = item.text;
+      state.scale = Number.isFinite(item.scale) && item.scale > 0 ? item.scale : 1;
+      state.servingsFrom = Number.isFinite(item.servingsFrom) ? item.servingsFrom : 4;
+      state.servingsTo = Number.isFinite(item.servingsTo) ? item.servingsTo : 4;
+      state.isCustomText = true;
+      state.presetId = '';
+      state.checked = [];
+      saveState();
+      syncControlsFromState();
+      renderOutput();
+      setMobileView('scaled');
+      showToast(item.title);
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-subtle';
+    delBtn.textContent = t.deleteLabel;
+    delBtn.onclick = () => {
+      const backup = savedRecipes.slice();
+      savedRecipes = savedRecipes.filter(r => r.id !== item.id);
+      saveSavedRecipes();
+      renderSavedRecipes();
+      showToast(t.deletedItem, {
+        onUndo: () => {
+          savedRecipes = backup;
+          saveSavedRecipes();
+          renderSavedRecipes();
+        }
+      });
+    };
+
+    li.append(title, loadBtn, delBtn);
+    list.append(li);
+  }
+}
+
+function setMobileView(view) {
+  const ws = document.querySelector('.workspace');
+  if (!ws) return;
+  ws.dataset.mobileView = view;
+  el('tabScaled').classList.toggle('active', view === 'scaled');
+  el('tabEdit').classList.toggle('active', view === 'edit');
+}
+
+function translate() {
+  const code = langChoice || detectLanguage(navigator.languages, navigator.language);
+  currentLang = code;
+  const t = messages[code] || messages.en;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = t.appTitle;
+
+  languageSelect.options[0].textContent = t.auto;
+  languageSelect.value = langChoice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', t[id]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (key === 'helpHow' || key === 'helpDensity' || key === 'helpPrivacy') {
+      setBoldText(node, t[key]);
+    } else if (Object.hasOwn(t, key)) {
+      node.textContent = t[key];
+    }
+  }
+  el('recipeInput').placeholder = t.inputPlaceholder;
+  el('saveName').placeholder = t.saveNamePlaceholder;
+
+  // Keep feedback link updated with slug + version + language
+  const fb = el('feedback');
+  if (fb) {
+    const params = new URLSearchParams({ app: 'recipe-scaler', v: RELEASE, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+
+  renderVersionHeader();
+  populateCupOptions(code);
+  populatePresetOptions(code);
+  populateQuickSelects(code);
+  syncControlsFromState();
+  renderOutput();
+  updateQuickConverter();
+  renderSavedRecipes();
+}
+
+// Clipboard helper with fallback
+async function copyText(str) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(str);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function setScale(nextScale, updateServings = true) {
+  if (!Number.isFinite(nextScale) || nextScale <= 0) return;
+  const clamped = Math.min(100, Math.max(0.05, Math.round(nextScale * 1000) / 1000));
+  state.scale = clamped;
+  if (updateServings) {
+    const nextTo = Math.round(state.servingsFrom * clamped * 100) / 100;
+    state.servingsTo = nextTo;
+  }
+  saveState();
+  syncControlsFromState();
+  renderOutput();
+}
+
+// Wire controls
+languageSelect.onchange = () => {
+  langChoice = matchLanguage(languageSelect.value);
+  try {
+    if (langChoice) localStorage.setItem('archive:recipe-scaler:v002:' + STORAGE_LANG, langChoice);
+    else localStorage.removeItem('archive:recipe-scaler:v002:' + STORAGE_LANG);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  // If user is still on an untouched preset, swap sample language gracefully!
+  if (!state.isCustomText && state.presetId) {
+    const p = RecipeEngine.PRESETS.find(x => x.id === state.presetId);
+    const nextLang = langChoice || detectLanguage(navigator.languages, navigator.language);
+    if (p) state.text = p.text[nextLang] || p.text.en;
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => {
+  if (!langChoice) translate();
+});
+
+el('help').onclick = () => dialog.showModal();
+dialog.addEventListener('click', e => {
+  if (e.target === dialog) dialog.close();
+});
+
+for (const btn of document.querySelectorAll('.chip[data-scale]')) {
+  btn.onclick = () => setScale(Number(btn.dataset.scale), true);
+}
+el('scaleDown').onclick = () => setScale(Math.max(0.25, Math.round((state.scale - 0.5) * 4) / 4), true);
+el('scaleUp').onclick = () => setScale(Math.round((state.scale + 0.5) * 4) / 4, true);
+
+el('scaleInput').addEventListener('input', () => {
+  const val = RecipeEngine.parseNumberExpr(el('scaleInput').value.trim());
+  if (Number.isFinite(val) && val > 0 && val <= 100) {
+    state.scale = val;
+    state.servingsTo = Math.round(state.servingsFrom * val * 100) / 100;
+    el('servingsTo').value = String(state.servingsTo);
+    for (const btn of document.querySelectorAll('.chip[data-scale]')) {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.scale) - state.scale) < 0.005);
+    }
+    saveState();
+    renderOutput();
+  }
+});
+
+el('servingsFrom').addEventListener('input', () => {
+  const from = Number(el('servingsFrom').value);
+  const to = Number(el('servingsTo').value);
+  if (Number.isFinite(from) && from > 0) {
+    state.servingsFrom = from;
+    if (Number.isFinite(to) && to > 0) {
+      state.scale = Math.min(100, Math.max(0.05, to / from));
+      el('scaleInput').value = String(Math.round(state.scale * 100) / 100);
+      for (const btn of document.querySelectorAll('.chip[data-scale]')) {
+        btn.classList.toggle('active', Math.abs(Number(btn.dataset.scale) - state.scale) < 0.005);
+      }
+    }
+    saveState();
+    renderOutput();
+  }
+});
+
+el('servingsTo').addEventListener('input', () => {
+  const from = Number(el('servingsFrom').value);
+  const to = Number(el('servingsTo').value);
+  if (Number.isFinite(to) && to > 0 && Number.isFinite(from) && from > 0) {
+    state.servingsTo = to;
+    state.scale = Math.min(100, Math.max(0.05, to / from));
+    el('scaleInput').value = String(Math.round(state.scale * 100) / 100);
+    for (const btn of document.querySelectorAll('.chip[data-scale]')) {
+      btn.classList.toggle('active', Math.abs(Number(btn.dataset.scale) - state.scale) < 0.005);
+    }
+    saveState();
+    renderOutput();
+  }
+});
+
+for (const btn of document.querySelectorAll('.seg-btn[data-mode]')) {
+  btn.onclick = () => {
+    state.mode = btn.dataset.mode;
+    saveState();
+    syncControlsFromState();
+    renderOutput();
+  };
+}
+
+el('tabScaled').onclick = () => setMobileView('scaled');
+el('tabEdit').onclick = () => setMobileView('edit');
+
+presetSelect.onchange = () => {
+  const id = presetSelect.value;
+  if (!id) return;
+  const preset = RecipeEngine.PRESETS.find(p => p.id === id);
+  if (!preset) return;
+  state.text = preset.text[currentLang] || preset.text.en;
+  state.presetId = preset.id;
+  state.isCustomText = false;
+  state.servingsFrom = preset.servings;
+  state.servingsTo = Math.round(preset.servings * state.scale * 100) / 100;
+  state.checked = [];
+  saveState();
+  syncControlsFromState();
+  renderOutput();
+  setMobileView('scaled');
+};
+
+el('recipeInput').addEventListener('input', () => {
+  state.text = el('recipeInput').value;
+  state.isCustomText = true;
+  state.presetId = '';
+  state.checked = [];
+  presetSelect.value = '';
+  saveState();
+  renderOutput();
+});
+
+// Destructive clear with 4-second Undo toast (R099)
+el('clearInput').onclick = () => {
+  if (!state.text.trim()) return;
+  const prevText = state.text;
+  const prevCustom = state.isCustomText;
+  const prevPreset = state.presetId;
+  const prevChecked = state.checked.slice();
+  state.text = '';
+  state.isCustomText = true;
+  state.presetId = '';
+  state.checked = [];
+  saveState();
+  syncControlsFromState();
+  renderOutput();
+  const t = messages[currentLang] || messages.en;
+  showToast(t.cleared, {
+    durationMs: 4200,
+    onUndo: () => {
+      state.text = prevText;
+      state.isCustomText = prevCustom;
+      state.presetId = prevPreset;
+      state.checked = prevChecked;
+      saveState();
+      syncControlsFromState();
+      renderOutput();
+    }
+  });
+};
+
+el('uncheckAll').onclick = () => {
+  state.checked = [];
+  saveState();
+  renderOutput();
+};
+
+el('copyScaled').onclick = async () => {
+  const t = messages[currentLang] || messages.en;
+  const content = buildPlainScaledText();
+  if (!content) return;
+  const ok = await copyText(content);
+  showToast(ok ? t.copied : t.noLines);
+};
+
+// R053 + R102 Share with readable scaled summary (never bare URL)
+el('shareScaled').onclick = async () => {
+  const t = messages[currentLang] || messages.en;
+  const body = buildPlainScaledText();
+  if (!body) return;
+  const modeLabel = state.mode === 'metric' ? t.modeMetric : state.mode === 'us' ? t.modeUs : t.modeOriginal;
+  const header = `${t.appTitle} (${formatScaleLabel(state.scale)} · ${modeLabel})`;
+  const summary = `${header}\n\n${body}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: header, text: summary });
+      showToast(t.shared);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyText(summary);
+  showToast(t.shareFailed);
+};
+
+// Quick Converter
+el('quickAmount').addEventListener('input', updateQuickConverter);
+el('quickFrom').onchange = updateQuickConverter;
+el('quickTo').onchange = updateQuickConverter;
+el('quickDensity').onchange = updateQuickConverter;
+el('quickSwap').onclick = () => {
+  const f = el('quickFrom').value;
+  el('quickFrom').value = el('quickTo').value;
+  el('quickTo').value = f;
+  updateQuickConverter();
+};
+
+// Preferences in Help
+cupSelect.onchange = () => {
+  state.cupStd = cupSelect.value;
+  saveState();
+  renderOutput();
+  updateQuickConverter();
+};
+el('fractionToggle').onchange = () => {
+  state.useFractions = el('fractionToggle').checked;
+  saveState();
+  renderOutput();
+  updateQuickConverter();
+};
+
+// Saved recipes & JSON backup
+el('saveRecipeBtn').onclick = () => {
+  const t = messages[currentLang] || messages.en;
+  if (!state.text.trim()) return;
+  const inputName = el('saveName').value.trim();
+  const fallbackName = state.text.split('\n').map(s => s.replace(/^#+\s*/, '').trim()).find(Boolean)?.slice(0, 28) || t.appTitle;
+  const title = inputName || fallbackName;
+  savedRecipes.unshift({
+    id: 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    title,
+    text: state.text,
+    scale: state.scale,
+    servingsFrom: state.servingsFrom,
+    servingsTo: state.servingsTo,
+    savedAt: new Date().toISOString()
+  });
+  savedRecipes = savedRecipes.slice(0, 30);
+  el('saveName').value = '';
+  saveSavedRecipes();
+  renderSavedRecipes();
+  showToast(t.recipeSaved);
+};
+
+el('exportJson').onclick = () => {
+  const t = messages[currentLang] || messages.en;
+  const payload = {
+    app: 'recipe-scaler',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    current: state,
+    saved: savedRecipes
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.setAttribute('href', url);
+  a.setAttribute('download', `recipe-scaler-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(t.backupDone);
+};
+
+el('importJsonBtn').onclick = () => el('importJsonFile').click();
+el('importJsonFile').onchange = async () => {
+  const t = messages[currentLang] || messages.en;
+  const file = el('importJsonFile').files?.[0];
+  el('importJsonFile').value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || typeof parsed !== 'object' || parsed.app !== 'recipe-scaler') throw Error('bad');
+    if (Array.isArray(parsed.saved)) {
+      savedRecipes = parsed.saved.filter(item =>
+        item && typeof item === 'object' && typeof item.title === 'string' && typeof item.text === 'string'
+      ).map((item, i) => ({
+        id: typeof item.id === 'string' ? item.id : 'imp_' + Date.now() + '_' + i,
+        title: item.title.slice(0, 60),
+        text: item.text,
+        scale: Number.isFinite(item.scale) && item.scale > 0 ? item.scale : 1,
+        servingsFrom: Number.isFinite(item.servingsFrom) ? item.servingsFrom : 4,
+        servingsTo: Number.isFinite(item.servingsTo) ? item.servingsTo : 4
+      })).slice(0, 30);
+      saveSavedRecipes();
+      renderSavedRecipes();
+    }
+    if (parsed.current && typeof parsed.current.text === 'string') {
+      state = {
+        ...defaultState(currentLang),
+        ...parsed.current,
+        schemaVersion: SCHEMA_VERSION,
+        checked: Array.isArray(parsed.current.checked) ? parsed.current.checked.filter(Number.isInteger) : []
+      };
+      saveState();
+      syncControlsFromState();
+      renderOutput();
+    }
+    showToast(t.backupLoaded);
+  } catch {
+    showToast(t.backupError);
+  }
+};
+
+// Keyboard shortcut: '?' opens help when not typing in inputs
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === '?' && !dialog.open) {
+    e.preventDefault();
+    dialog.showModal();
+  }
+});
+
+// Defensive global error escape hatch
+window.addEventListener('error', () => {
+  const t = messages[currentLang] || messages.en;
+  if (toast) showToast(t.errorFallback, { durationMs: 3500 });
+});
+window.addEventListener('unhandledrejection', () => {
+  const t = messages[currentLang] || messages.en;
+  if (toast) showToast(t.errorFallback, { durationMs: 3500 });
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'recipe-scaler-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
